@@ -2,12 +2,12 @@
   "note": "同步進來的資料的筆數基線。由 npm run baseline:synced 產生。",
   "files": {
     "src/data/brief-events.json": {
-      "sources": 28,
+      "sources": 14,
       "followed": 15,
       "blindSpots": 11,
-      "events": 363,
-      "pastEvents": 99,
-      "items": 243
+      "events": 375,
+      "pastEvents": 117,
+      "items": 122
     },
     "src/data/ecfaResearch.json": {
       "datasets.timeline": 5,
