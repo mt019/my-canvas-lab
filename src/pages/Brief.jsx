@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AppearanceMenu from '../components/AppearanceMenu';
 import AccountControl from '../components/AccountControl';
@@ -6,18 +7,26 @@ import FontSizeControl, { useFontScale } from '../components/FontSizeControl';
 import Tabs, { useTabParams } from '../components/lab/Tabs';
 import SourceFilter, { usePersistedFlag } from '../components/lab/SourceFilter';
 import DashboardLayout from '../components/lab/DashboardLayout';
+import { useExpandedSet } from '../components/lab/Accordion';
+import './brief/brief.css';
 import MarkButton from './brief/_MarkButton';
 import EventRow from './brief/_EventRow';
 import MathText from './brief/_MathText';
-import { liveOf, snapshotItem, useGoing, useKept, useSeen, useWent } from './brief/marks';
+import { liveOf, snapshotItem, useGoing, useKept, useRegistered, useSeen, useWent } from './brief/marks';
+import {
+  closingRows,
+  isManualId,
+  manualEventRecord,
+  segmentMyEvents,
+  taipeiClock,
+  validateManualEvent,
+} from './brief/eventLogic';
 import {
   blindSpots,
-  closingIn,
   dateText,
   dayDiff,
   entryOf,
   entryText,
-  eventSections,
   eventSources,
   defaultEventSources,
   events,
@@ -26,7 +35,6 @@ import {
   followed,
   inDays,
   inDefaultView,
-  isAsideSection,
   isOngoing,
   itemDateText,
   itemFacts,
@@ -39,7 +47,6 @@ import {
   sectionId,
   sourceLabel,
   sources,
-  todayInTaipei,
   weekdayOf,
   URGENT_WINDOW,
   WINDOWS,
@@ -134,27 +141,8 @@ function SourceHead({ source, count, unit, note, alone }) {
  * 一件正是渡邊浩那場（8/14 開、7/20 截止）。把量大的來源跟量小的混排，就是把使用者真正在
  * 追的東西沖掉，那正是這頁存在要消滅的失敗模式。
  */
-function ClosingSoon({ today, going, went }) {
-  const { core, aside, untilFull } = useMemo(() => {
-    const soon = (e) => {
-      const left = closingIn(e, today);
-      return left != null && left >= 0 && left <= URGENT_WINDOW;
-    };
-    const rows = events.filter(soon).map((e) => ({ e, left: closingIn(e, today) }));
-    return {
-      // 額滿為止：要報名、有報名表，一個日期都沒公告。沒有任何一天可以倒數，所以它排在
-      // 有截止日的前面。只收活動日在窗內的：元照那批講座場場都是額滿為止，不加這個
-      // 條件，一場 11 天後的講座會一直掛在「這 7 天關門的」裡，把真的要關門的沖掉
-      //（2026-08-24 站主點名）。
-      untilFull: events.filter(
-        (e) => entryOf(e) === 'untilFull' && inDefaultView(e) && dayDiff(today, e.date) <= URGENT_WINDOW
-      ),
-      core: rows.filter(({ e }) => inDefaultView(e)).sort((a, b) => a.left - b.left),
-      // 另置一塊的不是「售票的」，是「預設視圖以外的」——今天它剛好全是售票節目，但要是
-      // 哪天某個沒追蹤的所有一場報名要截止，它得出現在這裡，不能被歸成戲票、也不能消失。
-      aside: rows.filter(({ e }) => !inDefaultView(e)).sort((a, b) => a.left - b.left),
-    };
-  }, [today]);
+function ClosingSoon({ closing, today, going, went, registered }) {
+  const { untilFull, core, aside } = closing;
 
   const rows = [...untilFull.map((e) => ({ e, left: null })), ...core];
 
@@ -176,7 +164,7 @@ function ClosingSoon({ today, going, went }) {
         </p>
       ) : (
         rows.map(({ e, left }) => (
-          <EventRow key={e.id} event={e} today={today} showSource closesIn={left} going={going} went={went} />
+          <EventRow key={e.id} event={e} today={today} showSource closesIn={left} going={going} went={went} registered={registered} />
         ))
       )}
 
@@ -209,115 +197,6 @@ function ClosingSoon({ today, going, went }) {
           ) : null}
         </div>
       ) : null}
-    </section>
-  );
-}
-
-/*
- * 一類活動一區。中研院＋NCTS 是「學術活動」，OPENTIX 是「文化活動」——那兩個字是資料倉
- * 標的（sources.json 的 kind），不是這裡編的分類。
- *
- * kind 不跨來源統一：每一筆活動自己的 kind（「演講或講座」對「音樂／戲劇」）是各來源自己
- * 的一套，硬併成一套就是編的。這裡分區用的是**來源層**的 kind，那一層資料倉已經編好了。
- */
-function EventKindSection({ sec, today, first, pool, going, went }) {
-  const aside = isAsideSection(sec);
-  const all = useMemo(() => pool.events.filter((e) => sec.sources.some((s) => s.id === e.source)), [sec, pool]);
-  /* 收起來的區整區都是預設不跳出來的來源，沒有「我追蹤誰」這回事；沒收起來的區預設只給
-     我追蹤的主辦單位，其餘照實講有幾場、去哪找。 */
-  const shown = useMemo(() => (aside ? all : all.filter((e) => inDefaultView(e))), [all, aside]);
-  const [open, setOpen] = useState(!aside);
-
-  const notFollowed = all.length - shown.length;
-  const groups = sec.sources
-    .map((s) => {
-      const rows = shown
-        .filter((e) => e.source === s.id)
-        .sort((a, b) => {
-          /*
-           * 快要開始的排前面（照開始日），已經在進行的排後面（照結束日，先結束的在前）。
-           *
-           * 這一條改過一次，兩個版本都是實測逼出來的。**上一版把「進行中」一律排最前面**，
-           * 理由是一個 6/29 開始、7/17 結束的暑期課程照開始日排會沉到最底下、標成「18 天前」，
-           * 讀起來像過期的。那個理由還在，但接了展覽之後它反過來壞掉：一檔 2024 年就開展、
-           * 開到 2026 年底的特展也是「進行中」，於是週報最上面四則全是這種東西——而每個來源
-           * 只列前 4 則，真正這幾天要去的講座整個被擠掉。
-           *
-           * 所以排序的依據不是「開始了沒」，是**還剩多少時間可以動手**：還沒開始的照開始日、
-           * 已經開始的照結束日。那檔 7/17 結束的暑期課程照樣排在很前面（它三天後就結束），
-           * 開到後年的展覽自己沉下去。
-           */
-          const ao = isOngoing(a, today);
-          const bo = isOngoing(b, today);
-          if (ao !== bo) return ao ? 1 : -1;
-          return ao
-            ? (a.endDate ?? a.date).localeCompare(b.endDate ?? b.date)
-            : a.date.localeCompare(b.date);
-        });
-      return { source: s, rows };
-    })
-    .filter((g) => g.rows.length > 0);
-
-  if (groups.length === 0) return null;
-
-  const cities = [...new Set(shown.map((e) => e.city).filter(Boolean))];
-  const ongoingCount = shown.filter((e) => isOngoing(e, today)).length;
-
-  return (
-    <section className={first ? 'mt-8' : 'mt-12 border-t border-line pt-6'}>
-      <SectionHead sec={sec} count={shown.length} unit="場">
-        {groups.map((g) => `${g.source.label} ${g.rows.length} 場`).join('、')}
-        {ongoingCount > 0 ? `。其中 ${ongoingCount} 場正在進行中——已經開始、還沒結束` : ''}
-        {aside ? (
-          <>
-            。{cities.length > 0 ? `${cities.join('、')}。` : ''}
-            預設收起來：這一區的量比其他全部加起來還大，攤開會把上面每一區都淹掉。收起來不是刪掉，
-            數字、售票期間、進去看的路都在。
-          </>
-        ) : (
-          <>
-            ，只列精選的 {followed.length} 個主辦單位。另外 {notFollowed} 場在其餘單位底下，
-            都還在，
-            <Link to="/brief/events?hosts=all" className="text-accent underline underline-offset-2">
-              活動曆
-            </Link>
-            切一下就找得到——篩選只是換個看法，不是把東西刪掉。
-          </>
-        )}
-      </SectionHead>
-
-      {aside ? (
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          className="mb-3 text-token-xs text-accent underline underline-offset-2"
-        >
-          {open ? '收起來' : `展開每個來源的前 ${PREVIEW_PER_SOURCE} 檔`}
-        </button>
-      ) : null}
-
-      {open
-        ? groups.map(({ source, rows }) => (
-            <div key={source.id} className="mt-5">
-              <SourceHead source={source} count={rows.length} unit="場" alone={groups.length === 1} />
-              {rows.slice(0, PREVIEW_PER_SOURCE).map((e) => (
-                <EventRow key={e.id} event={e} today={today} showSource={false} going={going} went={went} />
-              ))}
-              {rows.length > PREVIEW_PER_SOURCE ? (
-                <p className="mt-1.5 text-token-xs text-ink-faint">
-                  還有 {rows.length - PREVIEW_PER_SOURCE} 場，
-                  <Link
-                    to={`/brief/events?sources=${source.id}&hosts=${aside ? 'all' : 'followed'}`}
-                    className="text-accent underline underline-offset-2"
-                  >
-                    在活動曆裡按月份或類型切
-                  </Link>
-                  。
-                </p>
-              ) : null}
-            </div>
-          ))
-        : null}
     </section>
   );
 }
@@ -450,91 +329,210 @@ function MarkRow({ record, today, marks, label }) {
 }
 
 /*
- * 「留著的」：這台瀏覽器記得的東西。
+ * 「我的活動」：這台瀏覽器記得的活動標記，加上自己手動新增的場次。
  *
- * 它不屬於任何一期，所以它不照日期收——**這一區的時間軸是「我什麼時候按的」**，不是東西
- * 本身的日期。你上禮拜留的那篇 2019 年的論文，是上禮拜的事。
- *
- * 我的講座只有一條按活動日期排列的時間軸。狀態不是導航：把「要去／去過」切成分頁，會把
- * 同一段生活拆成兩份清單，還會誘使兩邊採不同排序。未結束的由近到遠；一道「已結束」分隔線
- * 以下由新到舊。已結束但仍標「要去」的是待確認，不自動猜使用者到底有沒有到場。
+ * 三份標記（要去、已報名、去了）合成一張表，一場活動一列，依狀態分三段：已報名還沒到的、
+ * 要去但還沒報名的、去過的。日期已過而沒標去過的，另列在去過底下，不自動假定有到場。
+ * 分段的判定在 eventLogic.js 的 segmentMyEvents，這裡只負責畫。
  */
-function LectureMarks({ today, going, went }) {
-  const [upcoming, completed] = useMemo(() => {
-    const nowTime = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Taipei',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(new Date());
-    const rows = [
-      ...going.list.map((record) => ({ record, state: 'going' })),
-      ...went.list.map((record) => ({ record, state: 'went' })),
-    ].map((row) => {
-      const live = liveOf(row.record.id);
-      return {
-        ...row,
-        date: live?.date ?? row.record.date ?? '',
-        time: live?.time ?? row.record.time ?? '99:99',
-        endDate: live?.endDate ?? row.record.endDate ?? live?.date ?? row.record.date ?? '',
-        endTime: live?.endTime ?? row.record.endTime ?? live?.time ?? row.record.time ?? '99:99',
-      };
-    }).map((row) => ({
-      ...row,
-      ended: row.endDate < today || (row.endDate === today && row.endTime && row.endTime <= nowTime),
-    }));
-    return [
-      rows.filter((row) => !row.ended).sort((a, b) =>
-        `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)),
-      rows.filter((row) => row.ended).sort((a, b) =>
-        `${b.endDate}T${b.endTime}`.localeCompare(`${a.endDate}T${a.endTime}`)),
-    ];
-  }, [going.list, went.list, today]);
+const FIELD_CLASS =
+  'w-full rounded-token-md border border-line bg-surface-raised px-3 py-2 text-token-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none';
 
+function Field({ label, error, className = '', children }) {
   return (
-    <section className="mt-4">
-      <p className="max-w-2xl text-token-sm leading-relaxed text-ink">
-        一條時間軸放你的講座安排與足跡。未登入時存在這台瀏覽器；登入後同步到私人帳號。
-      </p>
-      <div className="mt-6">
-        <h2 id="upcoming-lectures" className="font-display text-token-lg text-ink">
-          接下來
-          <span className="ml-2 text-token-sm tabular-nums text-ink-faint">{upcoming.length} 場</span>
-        </h2>
-        <p className="mb-4 mt-1 text-token-sm leading-relaxed text-ink-muted">最近的活動排在最前面。</p>
-        {upcoming.length > 0 ? upcoming.map(({ record }) => (
-          <LectureMarkRow key={record.id} record={record} today={today} going={going} went={went} />
-        )) : (
-          <p className="py-6 text-token-sm text-ink-muted">還沒有接下來的講座。到日報或活動曆按「我要去」，就會收進這裡。</p>
-        )}
-      </div>
-
-      <div className="mt-10 border-t border-line pt-6">
-        <h2 id="completed-lectures" className="font-display text-token-lg text-ink">
-          已結束
-          <span className="ml-2 text-token-sm tabular-nums text-ink-faint">{completed.length} 場</span>
-        </h2>
-        <p className="mb-4 mt-1 text-token-sm leading-relaxed text-ink-muted">
-          最近結束的排在前面；「待確認」表示原本安排要去，但尚未確認是否到場。
-        </p>
-        {completed.length > 0 ? completed.map(({ record }) => (
-          <LectureMarkRow key={record.id} record={record} today={today} ended going={going} went={went} />
-        )) : (
-          <p className="py-6 text-token-sm text-ink-muted">還沒有已結束的講座紀錄。</p>
-        )}
-      </div>
-    </section>
+    <label className={`block min-w-0 ${className}`}>
+      <span className="mb-1 block text-token-xs text-ink-muted">{label}</span>
+      {children}
+      {error ? <span className="mt-1 block text-token-xs text-warn">{error}</span> : null}
+    </label>
   );
 }
 
-/*
- * 我的講座那一列。畫的是同一個 EventRow，只是資料來源不同：**庫裡還在就畫庫裡那一筆**
- * （摘要改過、活動圖事後補上、期限延過，快照都不會知道），輪替出去了才退回本機快照。
- */
-function LectureMarkRow({ record, today, ended, going, went }) {
+const EMPTY_FORM = { title: '', date: '', time: '', venue: '', url: '' };
+
+// 手動新增：存成一筆 going 標記，id 以 manual: 起頭。未登入存在這台瀏覽器，登入後同步。
+function ManualEventForm({ going }) {
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState({});
+  const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
+
+  const submit = (event) => {
+    event.preventDefault();
+    const result = validateManualEvent(form);
+    setErrors(result.errors);
+    if (!result.ok) return;
+    going.toggle(manualEventRecord(form));
+    setForm(EMPTY_FORM);
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-5 max-w-3xl border-l-2 border-line pl-4" noValidate>
+      <h2 id="add-event" className="font-display text-token-lg text-ink">新增活動</h2>
+      <p className="mb-3 mt-1 text-token-sm leading-relaxed text-ink-muted">
+        不在簡報裡的活動可以自己記一筆，存成「我要去」。標題與日期必填。
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
+        <Field label="標題" error={errors.title} className="sm:col-span-6">
+          <input type="text" value={form.title} onChange={set('title')} className={FIELD_CLASS} autoComplete="off" />
+        </Field>
+        <Field label="日期" error={errors.date} className="sm:col-span-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="2026-11-20"
+            value={form.date}
+            onChange={set('date')}
+            className={`${FIELD_CLASS} tabular-nums`}
+            autoComplete="off"
+          />
+        </Field>
+        <Field label="時間" error={errors.time} className="sm:col-span-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="14:30"
+            value={form.time}
+            onChange={set('time')}
+            className={`${FIELD_CLASS} tabular-nums`}
+            autoComplete="off"
+          />
+        </Field>
+        <Field label="地點" className="sm:col-span-2">
+          <input type="text" value={form.venue} onChange={set('venue')} className={FIELD_CLASS} autoComplete="off" />
+        </Field>
+        <Field label="網址" error={errors.url} className="sm:col-span-6">
+          <input
+            type="text"
+            inputMode="url"
+            placeholder="https://"
+            value={form.url}
+            onChange={set('url')}
+            className={FIELD_CLASS}
+            autoComplete="off"
+          />
+        </Field>
+      </div>
+      <button
+        type="submit"
+        className="mt-3 rounded-token-sm border border-line px-3 py-1.5 text-token-sm text-ink transition-colors duration-fast hover:border-accent hover:text-accent"
+      >
+        加入我的活動
+      </button>
+    </form>
+  );
+}
+
+// 庫裡還在就畫庫裡那一筆（摘要改過、活動圖事後補上、期限延過，快照都不會知道），
+// 輪替出去了才退回本機快照。手動新增的那幾筆沒有庫裡的版本，永遠畫快照，並多一顆刪除。
+function MyEventRow({ row, today, ended, going, went, registered }) {
+  const { record } = row;
   const live = liveOf(record.id);
   const event = live ? { ...record, ...live } : record;
-  return <EventRow event={event} today={today} showSource going={going} went={went} ended={ended} />;
+  const remove = () => {
+    going.remove(record.id);
+    registered.remove(record.id);
+    went.remove(record.id);
+  };
+  return (
+    <EventRow
+      event={event}
+      today={today}
+      showSource
+      going={going}
+      went={went}
+      registered={registered}
+      ended={ended}
+      extra={
+        isManualId(record.id) ? (
+          <button
+            type="button"
+            onClick={remove}
+            className="shrink-0 text-token-xs text-ink-muted transition-colors duration-fast hover:text-accent"
+          >
+            刪除
+          </button>
+        ) : null
+      }
+    />
+  );
+}
+
+function MySection({ id, title, note, rows, empty, today, ended, going, went, registered, level = 2 }) {
+  const Heading = level === 2 ? 'h2' : 'h3';
+  return (
+    <div className={level === 2 ? 'mt-10 border-t border-line pt-6' : 'mt-8'}>
+      <Heading id={id} className={`font-display ${level === 2 ? 'text-token-lg' : 'text-token-base'} text-ink`}>
+        {title}
+        <span className="ml-2 text-token-sm tabular-nums text-ink-muted">{rows.length} 場</span>
+      </Heading>
+      <p className="mb-4 mt-1 text-token-sm leading-relaxed text-ink-muted">{note}</p>
+      {rows.length > 0 ? (
+        rows.map((row) => (
+          <MyEventRow
+            key={row.id}
+            row={row}
+            today={today}
+            ended={ended}
+            going={going}
+            went={went}
+            registered={registered}
+          />
+        ))
+      ) : (
+        <p className="py-4 text-token-sm text-ink-muted">{empty}</p>
+      )}
+    </div>
+  );
+}
+
+function MyEvents({ segments, today, going, went, registered }) {
+  const props = { today, going, went, registered };
+  return (
+    <section className="mt-4">
+      <p className="max-w-2xl text-token-sm leading-relaxed text-ink">
+        要去、已報名與去過的活動放在這裡。未登入時存在這台瀏覽器；登入後同步到私人帳號。
+      </p>
+      <ManualEventForm going={going} />
+
+      <MySection
+        id="my-registered"
+        title="已報名"
+        note="已報名、還沒到的活動，最近的排在最前面。"
+        rows={segments.registered}
+        empty="沒有已報名而尚未舉行的活動。活動列上按「已報名」，就會收進這裡。"
+        {...props}
+      />
+      <MySection
+        id="my-going"
+        title="要去，尚未報名"
+        note="標了「我要去」、還沒標已報名的活動。"
+        rows={segments.going}
+        empty="沒有要去而尚未報名的活動。"
+        {...props}
+      />
+      <MySection
+        id="my-attended"
+        title="去過"
+        note="標了「我去了」的活動，最近的排在最前面。"
+        rows={segments.attended}
+        empty="還沒有去過的活動紀錄。"
+        ended
+        {...props}
+      />
+      {segments.unmarked.length > 0 ? (
+        <MySection
+          id="my-unmarked"
+          level={3}
+          title="未標去過"
+          note="日期已過，原本標了要去或已報名，尚未標「我去了」。"
+          rows={segments.unmarked}
+          empty=""
+          ended
+          {...props}
+        />
+      ) : null}
+    </section>
+  );
 }
 
 function KeptMarks({ kept, today }) {
@@ -581,7 +579,7 @@ const WEEK_DAYS = 7;
    別的地方去了。'ongoing' 與 'missed' 是兩端的那兩塊。 */
 const dayTabId = (i) => `day${i}`;
 
-function WeekEvents({ today, day, onDayChange, inView, going, went }) {
+function WeekEvents({ today, day, onDayChange, inView, going, went, registered }) {
   const { ongoing, days, total } = useMemo(() => {
     const week = Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i));
     const inWeek = events.filter((e) => inView(e) && week.some((d) => occursOn(e, d)));
@@ -627,7 +625,7 @@ function WeekEvents({ today, day, onDayChange, inView, going, went }) {
 
       {selected.id === 'all' ? (
         <>
-          <OngoingBlock rows={ongoing} today={today} going={going} went={went} headingId="week-events" />
+          <OngoingBlock rows={ongoing} today={today} going={going} went={went} registered={registered} headingId="week-events" />
           {days.map(({ date, rows }, i) => (
             <DayBlock
               key={date}
@@ -637,13 +635,14 @@ function WeekEvents({ today, day, onDayChange, inView, going, went }) {
               relative={i === 0 ? '今天' : i === 1 ? '明天' : null}
               going={going}
               went={went}
+              registered={registered}
             />
           ))}
         </>
       ) : selected.id === 'ongoing' ? (
-        <OngoingBlock rows={ongoing} today={today} going={going} went={went} headingId="week-events" />
+        <OngoingBlock rows={ongoing} today={today} going={going} went={went} registered={registered} headingId="week-events" />
       ) : selected.id === 'missed' ? (
-        <MissedEvents today={today} rows={missed} going={going} went={went} />
+        <MissedEvents today={today} rows={missed} going={going} went={went} registered={registered} />
       ) : (
         <DayBlock
           date={selectedDay.date}
@@ -652,6 +651,7 @@ function WeekEvents({ today, day, onDayChange, inView, going, went }) {
           relative={selected.label === '今天' || selected.label === '明天' ? selected.label : null}
           going={going}
           went={went}
+          registered={registered}
           headingId="week-events"
           withNote
         />
@@ -661,7 +661,7 @@ function WeekEvents({ today, day, onDayChange, inView, going, went }) {
 }
 
 /* 這一週之前就開始、還沒結束的那些。全覽與它自己那一格共用同一份寫法。 */
-function OngoingBlock({ rows, today, going, went, headingId }) {
+function OngoingBlock({ rows, today, going, went, registered, headingId }) {
   return (
     <div className="mt-8">
       <h2 id={headingId} className="font-display text-token-lg text-ink">
@@ -672,7 +672,7 @@ function OngoingBlock({ rows, today, going, went, headingId }) {
         這一週之前就開始、還沒結束的展覽與長期計畫，照結束日排，先結束的在前面。
       </p>
       {rows.length > 0 ? (
-        rows.map((event) => <EventRow key={event.id} event={event} today={today} showSource going={going} went={went} />)
+        rows.map((event) => <EventRow key={event.id} event={event} today={today} showSource going={going} went={went} registered={registered} />)
       ) : (
         <p className="py-6 text-token-sm text-ink-muted">這一週沒有從先前延續下來的活動。</p>
       )}
@@ -681,7 +681,7 @@ function OngoingBlock({ rows, today, going, went, headingId }) {
 }
 
 /* 某一天開始的那些。 */
-function DayBlock({ date, rows, today, relative, going, went, headingId, withNote = false }) {
+function DayBlock({ date, rows, today, relative, going, went, registered, headingId, withNote = false }) {
   return (
     <div className="mt-8">
       <h2 id={headingId ?? `day-${date}`} className="font-display text-token-lg text-ink">
@@ -699,7 +699,7 @@ function DayBlock({ date, rows, today, relative, going, went, headingId, withNot
       {rows.length > 0 ? (
         <div className={withNote ? '' : 'mt-3'}>
           {rows.map((event) => (
-            <EventRow key={event.id} event={event} today={today} showSource going={going} went={went} />
+            <EventRow key={event.id} event={event} today={today} showSource going={going} went={went} registered={registered} />
           ))}
         </div>
       ) : (
@@ -718,7 +718,7 @@ function DayBlock({ date, rows, today, relative, going, went, headingId, withNot
  *
  * 它是這一週那排次分頁的最後一格：時間軸的另一端，跟「整週都在」一頭一尾。
  */
-function MissedEvents({ today, rows, going, went }) {
+function MissedEvents({ today, rows, going, went, registered }) {
   return (
     <div className="mt-6">
       <h2 id="week-events" className="font-display text-token-lg text-ink">
@@ -730,7 +730,7 @@ function MissedEvents({ today, rows, going, went }) {
       </p>
       {rows.length > 0 ? (
         rows.map((event) => (
-          <EventRow key={event.id} event={event} today={today} showSource going={going} went={went} ended />
+          <EventRow key={event.id} event={event} today={today} showSource going={going} went={went} registered={registered} ended />
         ))
       ) : (
         <p className="py-6 text-token-sm text-ink-muted">過去 30 天沒有已結束的學術活動。</p>
@@ -739,28 +739,40 @@ function MissedEvents({ today, rows, going, went }) {
   );
 }
 
-/* 最後兩區：資料從哪裡來、看不到什麼。這一格會長，版面先假設它會長——上一輪它從 5 列長到 27 列。 */
+// 頁尾的資料來源：資料從哪裡來、看不到什麼。上一輪它從 5 列長到 27 列，版面照會繼續長來排。
+// 展開狀態用 useExpandedSet，初值是展開；內容留在 DOM 裡，收起來只是隱藏版面。
 function Provenance() {
+  const { isOpen, toggle } = useExpandedSet(['sources']);
+  const open = isOpen('sources');
   return (
-    <>
-      <section className="mt-12 border-t border-line pt-6">
-        <h2 id="sources" className="font-display text-token-lg text-ink">
-          資料來自哪裡
-          <span className="ml-2 text-token-sm tabular-nums text-ink-faint">{sources.length} 個來源</span>
-        </h2>
+    <section className="mt-16 border-t border-line pt-6">
+      <h2 id="sources" className="font-display text-token-lg text-ink">
+        <button
+          type="button"
+          onClick={() => toggle('sources')}
+          aria-expanded={open}
+          aria-controls="sources-body"
+          className="flex w-full items-center gap-2 text-left transition-colors duration-fast hover:text-accent"
+        >
+          <ChevronDown size={16} className={`shrink-0 text-ink-muted transition-transform duration-fast ${open ? '' : '-rotate-90'}`} />
+          <span>資料來源</span>
+          <span className="text-token-sm tabular-nums text-ink-muted">{sources.length} 個來源</span>
+        </button>
+      </h2>
+      <div id="sources-body" hidden={!open}>
+        <h3 className="mt-4 font-display text-token-base text-ink">資料來自哪裡</h3>
         <p className="mb-4 mt-1 text-token-sm leading-relaxed text-ink-muted">
-          {breakdown(sources, (s) => s.collection).map((x) => x.n).join(' 個來源給活動、')} 個來源給讀的東西。
-          上面每一區的名字（{[...new Set(sources.map((s) => s.kind))].length} 種類別）就是從這張表長出來的，
-          加一個來源＝多一區。
+          {breakdown(sources, (s) => s.collection).map((x) => x.n).join(' 個來源給活動、')} 個來源給讀的東西，
+          分成 {[...new Set(sources.map((s) => s.kind))].length} 種類別。
         </p>
         <dl>
           {sources.map((s) => (
             <div key={s.id} className="grid grid-cols-1 gap-x-4 border-b border-line-soft py-2.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
               <dt className="text-token-sm text-ink">
                 {s.label}
-                <span className="ml-1.5 text-token-xs text-ink-faint">{s.kind}</span>
+                <span className="ml-1.5 text-token-xs text-ink-muted">{s.kind}</span>
               </dt>
-              <dd className="text-token-xs leading-relaxed text-ink-faint">
+              <dd className="text-token-xs leading-relaxed text-ink-muted">
                 {s.note}
                 <div className="tabular-nums">
                   {(s.collection === 'events'
@@ -781,71 +793,74 @@ function Provenance() {
             </div>
           ))}
         </dl>
-      </section>
 
-      <section className="mt-12 border-t border-line pt-6">
-        <h2 id="blind-spots" className="font-display text-token-lg text-ink">
+        <h3 id="blind-spots" className="mt-8 font-display text-token-base text-ink">
           這裡看不到什麼
-        </h2>
-        <p className="mt-1 text-token-sm leading-relaxed text-ink-muted">
-          下列來源或內容目前沒有收錄。
-        </p>
+        </h3>
+        <p className="mt-1 text-token-sm leading-relaxed text-ink-muted">下列來源或內容目前沒有收錄。</p>
         <dl className="mt-4">
           {blindSpots.map((s) => (
             <div key={s.id} className="border-b border-line-soft py-2.5">
               <dt className="text-token-sm text-ink">{s.title}</dt>
-              <dd className="mt-0.5 text-token-xs leading-relaxed text-ink-faint">{s.detail}</dd>
+              <dd className="mt-0.5 text-token-xs leading-relaxed text-ink-muted">{s.detail}</dd>
             </div>
           ))}
         </dl>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
 
 /*
- * 分頁：一頁只回答一個問題。
+ * 分頁的切法（2026-11-16 站主裁定，取代 2026-07-28 的六頁）：
+ *   活動      預設頁。最上面釘「這 N 天關門的」，底下是今天起七天的活動與剛結束的。
+ *   讀的東西  只有文章，一律往回看；次分頁是未讀、這 7 天、這 30 天。未讀指還沒按過
+ *             「標為已讀」的文章，作為收件匣使用。月精度的來源（NBER、IMF）日期全是該月
+ *             1 號，以日期為準的日報會讓它們在 1 號出現 24 篇、其餘 30 天為零，所以記 id。
+ *   我的活動  已報名、要去、去過，加上手動新增的場次。
+ *   要讀的    個人標記。
+ *   資料來源  在每一頁的頁尾，一個預設展開的段落。
  *
- * 上上版切 collection（讀的東西／活動／資料來自哪裡），回答的是「這個站有哪些東西」；上一版
- * 改切時間窗（日報／週報／月報），回答的是「這段時間發生了什麼」。**兩版都有同一個毛病：
- * 一個分頁裡裝著方向相反的兩種東西。** 文章的日期是「它什麼時候出來的」（往回看），活動的
- * 日期是「你什麼時候得到場」（往前看）；把它們裝進同一個「週報 26」，那個數字就講不出自己
- * 是什麼——實測那 26 是 0 篇文章加 26 場活動。而週報整個包在月報裡，兩個數字並排看起來又
- * 像兩批不同的東西。使用者的原話：「日報週報月報到底什麼邏輯？沒看明白。」
+ * 舊網址：?view=unread、daily 進活動；week、month 進讀的東西（month 帶 span=d30）；
+ * lectures 進我的活動；sources 進活動並捲到頁尾的資料來源。
  *
- * 現在的切法（2026-07-28 使用者裁定）：
- *   未讀      我還沒按過「看過」的，文章與活動都算。**這是收件匣，不是「今天」**——
- *             拿自然日當日報，每天早上打開都是空的（今天才過一點），而月精度的來源
- *             （NBER、IMF 共 24 篇）日期全部是該月 1 號，以日期為準的日報會讓它們在 1 號
- *             噴出 24 篇、其餘 30 天掛零。記 id 之後兩個問題一起消失。
- *   讀的東西  只有文章，一律往回看；次分頁切這 7 天／這 30 天。全部 247 篇在 /brief/reading。
- *   活動      只有活動，一律往前看；次分頁切本週全覽／整週都在／每一天／剛結束的。
- *   我的講座／要讀的  個人標記。
- *   資料來源  這些東西從哪來、看不到什麼。
- *
- * **「這 N 天關門的」釘在分頁之上，不屬於任何一個分頁。** 錯過就沒了的東西不能藏在別的
- * 分頁後面——切到別頁就看不到今天最後一天的報名，那正是這個站要消滅的失敗模式。
+ * 「這 N 天關門的」釘在活動頁最上面，其他分頁留一行連回去。錯過就沒了的東西不能藏在
+ * 別的分頁後面。
  */
-const SOURCES_VIEW = 'sources';
-const UNREAD_VIEW = 'unread';
 const READING_VIEW = 'reading';
 const WEEK_EVENTS_VIEW = 'week-events';
-const LECTURES_VIEW = 'lectures';
+const MY_EVENTS_VIEW = 'my-events';
 const KEPT_VIEW = 'kept';
+
+const LEGACY_VIEW = {
+  unread: WEEK_EVENTS_VIEW,
+  daily: WEEK_EVENTS_VIEW,
+  sources: WEEK_EVENTS_VIEW,
+  week: READING_VIEW,
+  month: READING_VIEW,
+  lectures: MY_EVENTS_VIEW,
+};
+const KNOWN_VIEWS = new Set([READING_VIEW, WEEK_EVENTS_VIEW, MY_EVENTS_VIEW, KEPT_VIEW]);
+
+const SPAN_UNREAD = 'unread';
+const SPAN_WEEK = 'w7';
+const SPAN_MONTH = 'd30';
 
 export default function Brief() {
   const [scale, setScale] = useFontScale();
   const [{ view: viewParam, activityDay, span, sources: sourceParam, hosts }, setTabs] = useTabParams({
-    view: UNREAD_VIEW,
+    view: WEEK_EVENTS_VIEW,
     activityDay: 'day0',
-    span: 'w7',
+    span: SPAN_UNREAD,
     sources: defaultEventSources.map((s) => s.id).join(','),
     hosts: 'followed',
   });
-  /* 舊網址還在流通（?view=daily|week|month）。這一輪把三個報收成兩頁，舊的三個值在這裡
-     翻成新的，貼出去的連結不會落在一個不存在的分頁上。 */
-  const view = viewParam === 'daily' ? UNREAD_VIEW : viewParam === 'week' || viewParam === 'month' ? READING_VIEW : viewParam;
-  const readingDays = viewParam === 'month' || span === 'd30' ? 30 : 7;
+  // 舊網址還在流通，翻成新的分頁。不認得的值回預設頁，不留空白。
+  const view = KNOWN_VIEWS.has(viewParam) ? viewParam : (LEGACY_VIEW[viewParam] ?? WEEK_EVENTS_VIEW);
+  const readingSpan =
+    viewParam === 'month' && span === SPAN_UNREAD ? SPAN_MONTH : viewParam === 'week' && span === SPAN_UNREAD ? SPAN_WEEK : span;
+  const readingDays = readingSpan === SPAN_MONTH ? 30 : 7;
+  const unreadOnly = readingSpan !== SPAN_WEEK && readingSpan !== SPAN_MONTH;
 
   // 單選是介面偏好，重開頁面不該被重置；選了誰在網址裡，才貼得出去。
   const [radio, setRadio] = usePersistedFlag('canvaslab:brief:week:radio');
@@ -853,7 +868,9 @@ export default function Brief() {
   const kept = useKept();
   const going = useGoing();
   const went = useWent();
-  const today = todayInTaipei();
+  const registered = useRegistered();
+  const clock = taipeiClock();
+  const today = clock.date;
 
   /*
    * 這一週要看哪些來源、哪些主辦單位。**選擇放在網址裡，所以切日期那排次分頁不會把它弄丟**
@@ -877,8 +894,8 @@ export default function Brief() {
     );
   };
 
-  /* 「精選的主辦單位」只對有指名主辦單位的來源起作用；沒指名的來源（NCTS 只有一家）
-     不受它影響，也不會因此整個消失。 */
+  // 「精選的主辦單位」只對有指名主辦單位的來源起作用；沒指名的來源（NCTS 只有一家）
+  // 不受它影響，也不會因此整個消失。
   const followedSources = useMemo(() => new Set(followed.map((f) => f.source)), []);
   const hostSwitchApplies = selectedSources.some((id) => followedSources.has(id));
   const inView = useCallback(
@@ -890,210 +907,200 @@ export default function Brief() {
     [selectedSources, hosts, followedSources],
   );
 
-  /* 整區預設不跳出來的沉到同一個 collection 的最後面。這是排序不是特例——今天剛好是
-     文化活動，哪天資料倉改了標記，換誰在最後面就自己會變。 */
-  const eventBlocks = useMemo(
-    () => [...eventSections].sort((a, b) => Number(isAsideSection(a)) - Number(isAsideSection(b))),
-    [],
+  // 每個分頁的數字由它自己這一批數出來。分頁標籤上的數字跟底下的東西不屬於同一個集合時，
+  // 讀者不會發現，只會相信那個數字。
+  const unreadItems = useMemo(() => items.filter((i) => !seen.has(i.id)), [seen]);
+  const readingItems = useMemo(
+    () => (unreadOnly ? unreadItems : items.filter((i) => itemInWindow(i, today, readingDays))),
+    [unreadOnly, unreadItems, today, readingDays],
   );
+  const pool = useMemo(() => ({ items: readingItems, events: [] }), [readingItems]);
+  const full = unreadOnly;
 
-  /*
-   * 這一期報裡有什麼。**每個分頁的數字都是它自己這一批數出來的**，不是從別處搬來的——
-   * 分頁標籤上的數字跟它底下的東西不是同一個集合時，讀者不會發現，他只會相信那個數字。
-   */
-  const unread = useMemo(
-    () => ({
-      items: items.filter((i) => !seen.has(i.id)),
-      events: events.filter((e) => !seen.has(e.id)),
-    }),
-    [seen],
-  );
-
-  /* 讀的東西那一頁只有文章，而且只有一個方向：往回看 N 天。活動不進來——它有自己的分頁，
-     那裡才有「還剩幾天」「怎麼進場」這些只有活動才需要的東西。 */
-  const readingPool = useMemo(
-    () => ({ items: items.filter((i) => itemInWindow(i, today, readingDays)), events: [] }),
-    [today, readingDays],
-  );
-
-  const pool = view === READING_VIEW ? readingPool : unread;
-
-  /* 分頁上的數字只數預設視圖裡的活動：把 444 檔售票節目算進「週報 N」，那個數字講的就不是
-     這一頁在給你看的東西。收起來的那一區自己會在區裡講它有幾檔。 */
-  const countOf = (p) => p.items.length + p.events.filter(inDefaultView).length;
-
-  const full = view === UNREAD_VIEW;
-  /* 分頁上的數字＝那一頁底下真的會列出來的場次數：今天起七天，跨日的每天都算它在，
-     所以要按天數再去重，不能直接數 events。 */
+  // 活動頁的數字等於底下真的會列出來的場次數：今天起七天，跨日的每天都算它在，
+  // 所以要按天數再去重，不能直接數 events。
   const weekEventCount = useMemo(() => {
     const week = Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i));
     return events.filter((e) => inView(e) && week.some((d) => occursOn(e, d))).length;
   }, [today, inView]);
-  const shownIds = [...pool.items.map((i) => i.id), ...pool.events.map((e) => e.id)];
+
+  const segments = useMemo(
+    () =>
+      segmentMyEvents({
+        going: going.list,
+        registered: registered.list,
+        went: went.list,
+        today,
+        nowTime: clock.time,
+        liveOf,
+      }),
+    [going.list, registered.list, went.list, today, clock.time],
+  );
+  const myCount = segments.registered.length + segments.going.length + segments.attended.length + segments.unmarked.length;
+
+  // 「這 N 天關門的」與右欄那顆警示連結的數字出自同一個集合。
+  const closing = useMemo(
+    () => closingRows(events, { today, nowTime: clock.time, windowDays: URGENT_WINDOW, entryOf, inDefaultView }),
+    [today, clock.time],
+  );
+  const closingCount = closing.untilFull.length + closing.core.length;
 
   useEffect(() => {
     document.title = '簡報';
   }, []);
 
-  /* 左欄那顆警示連結的數字：和 ClosingSoon 的 rows.length 同一個集合（額滿為止＋這幾天要
-     關且在預設視圖裡），不從別處搬。 */
-  const closingCount = useMemo(() => {
-    const soon = (e) => {
-      const left = closingIn(e, today);
-      return left != null && left >= 0 && left <= URGENT_WINDOW;
-    };
-    return events.filter((e) => (soon(e) || entryOf(e) === 'untilFull') && inDefaultView(e)).length;
-  }, [today]);
+  // 舊網址 ?view=sources：頁尾的資料來源是同一頁的一段，捲過去。
+  useEffect(() => {
+    if (viewParam === 'sources') document.getElementById('sources')?.scrollIntoView();
+  }, [viewParam]);
 
   return (
-    <DashboardLayout
-      scale={scale}
-      headerRight={
-        <>
-          <FontSizeControl scale={scale} onChange={setScale} />
-          <AppearanceMenu />
-          <AccountControl />
-        </>
-      }
-      eyebrow="Brief"
-      title="簡報"
-      summary="收集值得看的內容與台北實體活動。未讀是還沒看過的，讀的東西往回看、活動往前看；我的講座與要讀的保存個人標記。"
-      tabs={{
-        label: '簡報分頁',
-        value: view,
-        onChange: (v) => setTabs({ view: v }, { scroll: 'top' }),
-        items: [
-          { id: UNREAD_VIEW, label: '未讀', count: countOf(unread) },
-          { id: READING_VIEW, label: '讀的東西', count: readingPool.items.length },
-          { id: WEEK_EVENTS_VIEW, label: '活動', count: weekEventCount },
-          { id: LECTURES_VIEW, label: '我的講座', count: going.size + went.size },
-          { id: KEPT_VIEW, label: '要讀的', count: kept.size },
-          { id: SOURCES_VIEW, label: '資料來源', count: sources.length },
-        ],
-      }}
-      leftRailTop={
-        view === WEEK_EVENTS_VIEW ? (
-          <nav className="mb-6 text-token-xs">
-            <SourceFilter
-              sources={eventSources}
-              selectedIds={selectedSources}
-              onChange={writeSources}
-              radio={radio}
-              onRadioChange={setRadio}
-              countOf={(id) => events.filter((e) => e.source === id).length}
-            />
-            {hostSwitchApplies ? (
-              <>
-                <p className="mb-2 mt-4 font-accent uppercase tracking-[0.12em] text-ink-faint">主辦單位（中研院）</p>
-                <Tabs
-                  variant="quiet"
-                  label="主辦單位（中研院）"
-                  value={hosts}
-                  onChange={(v) => setTabs({ hosts: v }, { scroll: 'preserve' })}
-                  className="!flex-col !items-start gap-0.5"
-                  items={[
-                    { id: 'followed', label: `精選 ${followed.length} 個` },
-                    { id: 'all', label: '全部' },
-                  ]}
-                />
-              </>
-            ) : null}
-            <p className="mt-4 leading-relaxed text-ink-faint">
-              選了誰在網址裡，切上面的日期不會把它換掉。
-            </p>
-          </nav>
-        ) : view === UNREAD_VIEW && closingCount > 0 ? (
-          <a
-            href="#closing"
-            className="mb-4 flex items-baseline gap-1.5 border-l-2 border-warn pl-3 text-token-xs leading-snug text-ink-muted transition-colors duration-fast hover:text-ink"
-          >
-            <span>即將截止 · {closingCount} 件</span>
-          </a>
-        ) : null
-      }
-      refreshKey={view}
-    >
-      {/* 完整那一大塊只在日報出現（它是「現在該動手的」，屬於日報）。其餘分頁不重複整塊，
-          但錯過就沒了的東西不能藏在分頁後面——所以留一行連回日報，門還是每個分頁都看得到。 */}
-      {view === UNREAD_VIEW ? (
-        <ClosingSoon today={today} going={going} went={went} />
-      ) : closingCount > 0 ? (
-        <button
-          type="button"
-          id="closing"
-          onClick={() => setTabs({ view: UNREAD_VIEW }, { scroll: 'top' })}
-          className="flex w-full items-baseline gap-2 border-l-2 border-warn pl-3 text-left text-token-sm leading-snug text-ink-muted transition-colors duration-fast hover:text-ink"
-        >
-          <span>未來 {URGENT_WINDOW} 天截止 · {closingCount} 件。查看未讀。</span>
-        </button>
-      ) : null}
-
-      <div className={view === UNREAD_VIEW ? 'mt-12 border-t border-line pt-8' : closingCount > 0 ? 'mt-8' : ''}>
-        {view === UNREAD_VIEW ? <DailyHead pool={pool} onMarkSeen={() => markSeen(shownIds)} /> : null}
-        {view === READING_VIEW ? (
+    <div className="brief-root">
+      <DashboardLayout
+        scale={scale}
+        headerRight={
           <>
-            <Tabs
-              variant="underline"
-              label="回溯多久"
-              value={readingDays === 30 ? 'd30' : 'w7'}
-              onChange={(v) => setTabs({ view: READING_VIEW, span: v }, { scroll: 'preserve' })}
-              items={WINDOWS.map((w) => ({
-                id: w.days === 30 ? 'd30' : 'w7',
-                label: `這 ${w.days} 天`,
-                count: items.filter((i) => itemInWindow(i, today, w.days)).length,
-              }))}
-            />
-            <p className="mt-5 text-token-sm leading-relaxed text-ink-muted">
-              最近 {readingDays} 天出的 {pool.items.length} 篇，照它出來的時間往回看。每個來源列出前{' '}
-              {PREVIEW_PER_SOURCE} 件；全部 {items.length} 篇（可依來源與有沒有摘要篩）在{' '}
-              <Link to="/brief/reading" className="text-accent underline underline-offset-2">
-                讀的東西
-              </Link>
-              那一頁。
-            </p>
+            <FontSizeControl scale={scale} onChange={setScale} />
+            <AppearanceMenu />
+            <AccountControl />
           </>
-        ) : null}
-
-        {view === SOURCES_VIEW ? (
-          <Provenance />
-        ) : view === WEEK_EVENTS_VIEW ? (
-          <WeekEvents
-            today={today}
-            day={activityDay}
-            inView={inView}
-            onDayChange={(next) => setTabs({ activityDay: next }, { scroll: 'preserve' })}
-            going={going}
-            went={went}
-          />
-        ) : view === LECTURES_VIEW ? (
-          <LectureMarks
-            today={today}
-            going={going}
-            went={went}
-          />
-        ) : view === KEPT_VIEW ? (
-          <KeptMarks today={today} kept={kept} />
+        }
+        eyebrow="Brief"
+        title="簡報"
+        summary="收集值得看的內容與台北實體活動。活動往前看，讀的東西往回看；我的活動與要讀的保存個人標記。"
+        tabs={{
+          label: '簡報分頁',
+          value: view,
+          onChange: (v) => setTabs({ view: v }, { scroll: 'top' }),
+          items: [
+            { id: WEEK_EVENTS_VIEW, label: '活動', count: weekEventCount },
+            { id: READING_VIEW, label: '讀的東西', count: unreadItems.length },
+            { id: MY_EVENTS_VIEW, label: '我的活動', count: myCount },
+            { id: KEPT_VIEW, label: '要讀的', count: kept.size },
+          ],
+        }}
+        leftRailTop={
+          view === WEEK_EVENTS_VIEW ? (
+            <nav className="mb-6 text-token-xs">
+              {closingCount > 0 ? (
+                <a
+                  href="#closing"
+                  className="mb-4 flex items-baseline gap-1.5 border-l-2 border-warn pl-3 leading-snug text-ink-muted transition-colors duration-fast hover:text-ink"
+                >
+                  <span>即將截止 · {closingCount} 件</span>
+                </a>
+              ) : null}
+              <SourceFilter
+                sources={eventSources}
+                selectedIds={selectedSources}
+                onChange={writeSources}
+                radio={radio}
+                onRadioChange={setRadio}
+                countOf={(id) => events.filter((e) => e.source === id).length}
+              />
+              {hostSwitchApplies ? (
+                <>
+                  <p className="mb-2 mt-4 font-accent uppercase tracking-[0.12em] text-ink-faint">主辦單位（中研院）</p>
+                  <Tabs
+                    variant="quiet"
+                    label="主辦單位（中研院）"
+                    value={hosts}
+                    onChange={(v) => setTabs({ hosts: v }, { scroll: 'preserve' })}
+                    className="!flex-col !items-start gap-0.5"
+                    items={[
+                      { id: 'followed', label: `精選 ${followed.length} 個` },
+                      { id: 'all', label: '全部' },
+                    ]}
+                  />
+                </>
+              ) : null}
+              <p className="mt-4 leading-relaxed text-ink-muted">
+                選了誰在網址裡，切上面的日期不會把它換掉。
+              </p>
+            </nav>
+          ) : null
+        }
+        refreshKey={`${view}-${readingSpan}`}
+      >
+        {view === WEEK_EVENTS_VIEW ? (
+          <>
+            <ClosingSoon closing={closing} today={today} going={going} went={went} registered={registered} />
+            <div className="mt-12 border-t border-line pt-8">
+              <WeekEvents
+                today={today}
+                day={activityDay}
+                inView={inView}
+                onDayChange={(next) => setTabs({ activityDay: next }, { scroll: 'preserve' })}
+                going={going}
+                went={went}
+                registered={registered}
+              />
+            </div>
+          </>
         ) : (
           <>
-            {/* 活動排在讀的東西前面：活動有日期、要排行程、錯過就沒了；讀的東西不會消失，
-                所以在後面。讀的東西那一頁沒有活動（pool.events 是空的），這一段自己不會出現。 */}
-            {eventBlocks.map((sec, i) => (
-              <EventKindSection key={sec.kind} sec={sec} today={today} pool={pool} going={going} went={went} first={i === 0} />
-            ))}
-            {itemSections.map((sec) => (
-              <ItemKindSection key={sec.kind} sec={sec} today={today} pool={pool} full={full} first={false} kept={kept} />
-            ))}
-            {pool.items.length === 0 && pool.events.length === 0 ? (
-              <p className="text-token-sm leading-relaxed text-ink-muted">
-                {view === UNREAD_VIEW
-                  ? '這一批已全部標為已讀。「讀的東西」仍保留全部 ' + items.length + ' 篇。'
-                  : '這段期間沒有資料。'}
-              </p>
+            {/* 錯過就沒了的東西不能藏在分頁後面，所以其餘分頁留一行連回活動頁。 */}
+            {closingCount > 0 ? (
+              <button
+                type="button"
+                id="closing"
+                onClick={() => setTabs({ view: WEEK_EVENTS_VIEW }, { scroll: 'top' })}
+                className="mb-8 flex w-full items-baseline gap-2 border-l-2 border-warn pl-3 text-left text-token-sm leading-snug text-ink-muted transition-colors duration-fast hover:text-ink"
+              >
+                <span>未來 {URGENT_WINDOW} 天截止 · {closingCount} 件。到活動頁查看。</span>
+              </button>
             ) : null}
+
+            {view === READING_VIEW ? (
+              <>
+                <Tabs
+                  variant="underline"
+                  label="讀的東西的範圍"
+                  value={unreadOnly ? SPAN_UNREAD : readingSpan}
+                  onChange={(v) => setTabs({ view: READING_VIEW, span: v }, { scroll: 'preserve' })}
+                  items={[
+                    { id: SPAN_UNREAD, label: '未讀', count: unreadItems.length },
+                    ...WINDOWS.map((w) => ({
+                      id: w.days === 30 ? SPAN_MONTH : SPAN_WEEK,
+                      label: `這 ${w.days} 天`,
+                      count: items.filter((i) => itemInWindow(i, today, w.days)).length,
+                    })),
+                  ]}
+                />
+                {unreadOnly ? (
+                  <DailyHead pool={pool} onMarkSeen={() => markSeen(pool.items.map((i) => i.id))} />
+                ) : (
+                  <p className="mt-5 text-token-sm leading-relaxed text-ink-muted">
+                    最近 {readingDays} 天出的 {pool.items.length} 篇，照它出來的時間往回看。每個來源列出前{' '}
+                    {PREVIEW_PER_SOURCE} 件；全部 {items.length} 篇（可依來源與有沒有摘要篩）在{' '}
+                    <Link to="/brief/reading" className="text-accent underline underline-offset-2">
+                      讀的東西
+                    </Link>
+                    那一頁。
+                  </p>
+                )}
+                {itemSections.map((sec) => (
+                  <ItemKindSection key={sec.kind} sec={sec} today={today} pool={pool} full={full} first={false} kept={kept} />
+                ))}
+                {pool.items.length === 0 ? (
+                  <p className="mt-6 text-token-sm leading-relaxed text-ink-muted">
+                    {unreadOnly
+                      ? `這一批已全部標為已讀。「這 7 天」與「這 30 天」仍保留近期的文章，「讀的東西」那一頁保留全部 ${items.length} 篇。`
+                      : '這段期間沒有資料。'}
+                  </p>
+                ) : null}
+              </>
+            ) : view === MY_EVENTS_VIEW ? (
+              <MyEvents segments={segments} today={today} going={going} went={went} registered={registered} />
+            ) : (
+              <KeptMarks today={today} kept={kept} />
+            )}
           </>
         )}
-      </div>
-    </DashboardLayout>
+
+        <Provenance />
+      </DashboardLayout>
+    </div>
   );
 }
 
@@ -1107,12 +1114,11 @@ export default function Brief() {
  */
 function DailyHead({ pool, onMarkSeen }) {
   const n = pool.items.length;
-  const e = pool.events.filter(inDefaultView).length;
-  if (n + e === 0) return null;
+  if (n === 0) return null;
   return (
     <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
       <p className="min-w-0 flex-1 text-token-sm leading-relaxed text-ink-muted">
-        尚未標為已讀：{n} 篇{e > 0 ? `、${e} 場活動` : ''}。
+        尚未標為已讀：{n} 篇。
         NBER、IMF 僅提供月份，因此不以補記的每月 1 日判定每日新增。
       </p>
       <button
@@ -1120,7 +1126,7 @@ function DailyHead({ pool, onMarkSeen }) {
         onClick={onMarkSeen}
         className="shrink-0 rounded-token-sm border border-line-soft px-2 py-1 text-token-xs text-ink-muted transition-colors duration-fast hover:border-line hover:text-ink"
       >
-        這 {n + e} 件標為已讀
+        這 {n} 篇標為已讀
       </button>
     </div>
   );

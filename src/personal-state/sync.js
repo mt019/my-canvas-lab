@@ -12,6 +12,7 @@ const COLLECTIONS = {
   kept: { key: 'canvaslab:brief:kept', entityType: 'item', records: true },
   going: { key: 'canvaslab:brief:going', entityType: 'event', records: true },
   went: { key: 'canvaslab:brief:went', entityType: 'event', records: true },
+  registered: { key: 'canvaslab:brief:registered', entityType: 'event', records: true },
 };
 
 function readJson(key, fallback) {

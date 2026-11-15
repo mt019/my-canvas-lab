@@ -7,7 +7,7 @@
  * 那是排序、是評分，正是這個站在殺的病。
  *
  * 沒有動畫、沒有「已加入！」的提示。按下去那格從 □ 變 ■，字從「留著」變「留著了」，
- * 這就是回饋。標籤本身已經以「了」結尾的（「我去了」）就不再加一個，免得變成「我去了了」。
+ * 這就是回饋。標籤本身已經以「了」結尾的（「我去了」）或以「已」起頭的（「已報名」）就不再加，免得變成「我去了了」「已報名了」。
  */
 export default function MarkButton({ on, onToggle, label }) {
   return (
@@ -21,7 +21,7 @@ export default function MarkButton({ on, onToggle, label }) {
       }`}
     >
       <span className="mr-1">{on ? '■' : '□'}</span>
-      {on && !label.endsWith('了') ? `${label}了` : label}
+      {on && !label.endsWith('了') && !label.startsWith('已') ? `${label}了` : label}
     </button>
   );
 }

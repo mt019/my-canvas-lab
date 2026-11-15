@@ -1,0 +1,30 @@
+/*
+ * brief 三頁（/brief、/brief/events、/brief/reading）的閱讀字面。範圍由頁面根的 .brief-root
+ * 限定，不動共用層。
+ *
+ * 正文、列表與說明用系統明體（macOS 的宋體-繁，字體名 Songti TC）；h1、h2 仍是 Radio Newsman
+ * 加匯文明朝。iPad 與 iPhone 沒有 Songti TC，後備順序是站上自帶的匯文明朝子集，再接系統的
+ * Noto Serif CJK TC 與通用 serif，這一層沒有新增任何要下載的字型。
+ *
+ * 場次副行與說明至少 15 px，次要字用 ink-muted 等級。Erikas 打字機字只留在 .font-accent 的
+ * 標籤，所以下面的字級與顏色規則都排除 .font-accent。
+ */
+.brief-root {
+  font-family: 'Songti TC', 'Huiwen Mincho', 'Noto Serif CJK TC', serif;
+}
+
+.brief-root :is(h1, h2) {
+  font-family: var(--font-display);
+}
+
+.brief-root .text-token-xs:not(.font-accent) {
+  font-size: 0.9375rem;
+}
+
+.brief-root .text-token-sm:not(.font-accent) {
+  font-size: 1rem;
+}
+
+.brief-root .text-ink-faint:not(.font-accent) {
+  color: var(--c-ink-muted);
+}

@@ -81,16 +81,17 @@ function When({ event, today, closesIn }) {
  * showSource：第二行要不要印來源（同一區已經寫明來源時就不必再印一次）。
  * closesIn：有值就是「這一區在講門什麼時候關」。null（額滿為止）不印——入場狀態那一行
  *   已經寫著額滿為止，這裡再印一次就是同一列兩行同一句。
- * going／went：兩份標記；傳進來才畫得出按鈕。
+ * going／went／registered：三份標記；傳進來才畫得出按鈕。已報名與要去、去了互不牽動。
  * ended：這場已經結束了。已結束又沒標過的不畫「我要去」——那顆按鈕對一場開完的活動沒有
  *   意義；已經標了要去卻沒去成的照畫，只是那個狀態叫待確認（不自動假定有到場）。
  */
-export default function EventRow({ event, today, showSource = false, closesIn, going, went, ended = false }) {
+export default function EventRow({ event, today, showSource = false, closesIn, going, went, registered, extra = null, ended = false }) {
   const entry = entryText(event, today);
   const facts = eventFacts(event);
   const showEntry = Boolean(entry.text);
   const goingOn = Boolean(going?.has(event.id));
   const wentOn = Boolean(went?.has(event.id));
+  const registeredOn = Boolean(registered?.has(event.id));
 
   return (
     <div className="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-line-soft py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
@@ -118,7 +119,7 @@ export default function EventRow({ event, today, showSource = false, closesIn, g
           {event.description ? (
             <p className="mt-1 line-clamp-2 text-token-xs leading-relaxed text-ink-muted">{event.description}</p>
           ) : null}
-          {showEntry || event.registerUrl || event.registerSourceUrl || going || went ? (
+          {showEntry || event.registerUrl || event.registerSourceUrl || going || went || registered || extra ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-token-xs tabular-nums">
               {showEntry ? <span className={entry.loud ? 'text-ink' : 'text-ink-faint'}>{entry.text}</span> : null}
               {event.registerUrl ? (
@@ -141,6 +142,9 @@ export default function EventRow({ event, today, showSource = false, closesIn, g
                   label={ended && goingOn ? '待確認' : '我要去'}
                 />
               ) : null}
+              {registered && (!ended || registeredOn) ? (
+                <MarkButton on={registeredOn} onToggle={() => registered.toggle(eventRecord(event))} label="已報名" />
+              ) : null}
               {went ? (
                 <MarkButton
                   on={wentOn}
@@ -151,6 +155,7 @@ export default function EventRow({ event, today, showSource = false, closesIn, g
                   label="我去了"
                 />
               ) : null}
+              {extra}
             </div>
           ) : null}
         </div>

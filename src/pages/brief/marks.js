@@ -42,6 +42,7 @@ const KEYS = {
   kept: 'canvaslab:brief:kept',
   going: 'canvaslab:brief:going',
   went: 'canvaslab:brief:went',
+  registered: 'canvaslab:brief:registered',
 };
 
 /* 這份投影裡現在還在的東西。剛結束的活動也算——一場活動開完不代表關於它的資料就凍結了
@@ -249,3 +250,6 @@ export const useGoing = () => useRecords(KEYS.going, 'going', 'event');
 /* 我去了：與我要去各自獨立的一份。沒先標「我要去」也能直接按「我去了」（臨時去的），
    兩份互不牽動——同一份實作，只差存哪個鍵。 */
 export const useWent = () => useRecords(KEYS.went, 'went', 'event');
+/* 已報名：報名這個動作本身的紀錄，與要去、去了各自獨立。報完名不一定去，去了也不一定報過名
+   （自由入座），所以三份互不牽動。 */
+export const useRegistered = () => useRecords(KEYS.registered, 'registered', 'event');

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useFontScale } from '../../components/FontSizeControl';
+import './brief.css';
 import SiteHeader from '../../components/SiteHeader';
 import ArticleLayout from '../../components/lab/ArticleLayout';
 import SourceFilter, { usePersistedFlag } from '../../components/lab/SourceFilter';
 import Tabs, { useTabParams } from '../../components/lab/Tabs';
 import EventRow from './_EventRow';
-import { useGoing, useWent } from './marks';
+import { useGoing, useRegistered, useWent } from './marks';
 import {
   ENTRY_LABEL,
   URGENT_WINDOW,
@@ -174,7 +175,7 @@ function CalendarView({ events: shown, today }) {
  * 類型（kind）這個軸不跨來源合併：「演講或講座」與「音樂」本來就不是同一套分類，硬併成
  * 一套就是編的。它們在表上各佔一列，這樣才看得出哪一套是誰的。
  */
-function PivotView({ events: shown, today, rows, cols, onPick, picked, going, went }) {
+function PivotView({ events: shown, today, rows, cols, onPick, picked, going, went, registered }) {
   const rowAxis = ROW_AXES.find((a) => a.id === rows) ?? ROW_AXES[0];
   const colAxis = COL_AXES.find((a) => a.id === cols) ?? COL_AXES[0];
 
@@ -268,7 +269,7 @@ function PivotView({ events: shown, today, rows, cols, onPick, picked, going, we
             <span className="ml-2 text-token-xs text-ink-faint">{pickedEvents.length} 場</span>
           </h3>
           {pickedEvents.map((e) => (
-            <EventRow key={e.id} event={e} today={today} showSource going={going} went={went} />
+            <EventRow key={e.id} event={e} today={today} showSource going={going} went={went} registered={registered} />
           ))}
         </div>
       ) : null}
@@ -291,6 +292,7 @@ export default function Events() {
   const [radio, setRadio] = usePersistedFlag('canvaslab:brief:events:radio');
   const going = useGoing();
   const went = useWent();
+  const registered = useRegistered();
   const today = todayInTaipei();
 
   const selected = useMemo(() => {
@@ -419,7 +421,7 @@ export default function Events() {
   );
 
   return (
-    <main className="reading-grain min-h-screen bg-paper pb-10 text-ink" style={{ '--reader-scale': scale }}>
+    <main className="brief-root reading-grain min-h-screen bg-paper pb-10 text-ink" style={{ '--reader-scale': scale }}>
       <SiteHeader width="article" scale={scale} onScaleChange={setScale} />
       <ArticleLayout
         title="活動曆"
@@ -467,7 +469,7 @@ export default function Events() {
           ) : mode === 'calendar' ? (
             <CalendarView events={shown} today={today} />
           ) : mode === 'pivot' ? (
-            <PivotView events={shown} today={today} rows={rows} cols={cols} picked={picked} onPick={setPicked} going={going} went={went} />
+            <PivotView events={shown} today={today} rows={rows} cols={cols} picked={picked} onPick={setPicked} going={going} went={went} registered={registered} />
           ) : (
             byMonth.map(({ key, events: inMonth }) => (
               <div key={key} className="mt-6">
@@ -476,7 +478,7 @@ export default function Events() {
                   <span className="ml-2 text-token-xs text-ink-faint">{inMonth.length} 場</span>
                 </h3>
                 {inMonth.map((e) => (
-                  <EventRow key={e.id} event={e} today={today} showSource={selected.length > 1} going={going} went={went} />
+                  <EventRow key={e.id} event={e} today={today} showSource={selected.length > 1} going={going} went={went} registered={registered} />
                 ))}
               </div>
             ))
