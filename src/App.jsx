@@ -229,7 +229,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     group: 'empirical',
   },
   ConstitutionalCourt: {
-    name: '憲法法庭案例庫',
+    name: '中華民國司法解釋彙編',
     desc: '813 件釋字與憲法法庭裁判的主題檢索、意見書網絡與引註匯出',
     Icon: Gavel,
     accent: '#e8dae0',
