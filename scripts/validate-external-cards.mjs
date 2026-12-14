@@ -25,7 +25,7 @@ for (const line of metaBlock.split('\n')) {
 }
 assert.ok(withExternalUrl.size > 0, 'PAGE_META 裡一個 externalUrl 都找不到——這支的解析壞了');
 
-const STUB = /\{\s*name: '(\w+)',\s*path: '([^']+)',\s*component: null,\s*meta: PAGE_META\.(\w+),\s*\}/g;
+const STUB = /\{\s*name: '(\w+)',\s*path: '([^']+)',\s*component: null,\s*meta: PAGE_META\.(\w+),?\s*\}/g;
 const stubs = new Map();
 for (const [, name, path, metaKey] of app.matchAll(STUB)) {
   assert.equal(metaKey, name, `App() 的 ${name} 條目掛到 PAGE_META.${metaKey}，兩邊名字要一致`);
