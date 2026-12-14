@@ -1,4 +1,4 @@
-import phenomPreset from '@phenomcanvas/ui/tailwind-preset';
+import phenomPreset from '@phenomcanvas/ui-vue/tailwind-preset';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -10,7 +10,7 @@ export default {
   content: [
     './index.html',
     './src/**/*.{js,ts,jsx,tsx,mdx}',
-    './node_modules/@phenomcanvas/ui/src/**/*.{js,jsx}',
+    './node_modules/@phenomcanvas/ui-vue/src/**/*.{js,jsx,ts,vue}',
   ],
   plugins: [],
 }

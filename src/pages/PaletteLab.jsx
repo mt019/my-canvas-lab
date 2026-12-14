@@ -1,8 +1,8 @@
 import { defineComponent, ref, watch, onMounted } from 'vue';
 import { Check, ClipboardCopy, Copy, Palette, Pin, RotateCcw, Sparkles } from 'lucide-vue-next';
-import { GOLD_FOIL_INK, PALETTES, TEXTURES, getSitePaletteId, getSiteTextureId, getTexture, setSitePalette, setSiteTexture, tokensSnippet } from '../styles/canvasPalettes.js';
+import { GOLD_FOIL_INK, PALETTES, TEXTURES, getSitePaletteId, getSiteTextureId, getTexture, setSitePalette, setSiteTexture, tokensSnippet } from '../../vendor/canvas-palette-v0.1.45/palettes.js';
 import { POLLUTANT_TONES, SECTION_TONES, SEGMENT_FILLS } from '../styles/tone-candidates.js';
-import { BANDS, hexToOklch, oklchToHex, outOfBand } from '../styles/oklch.js';
+import { BANDS, hexToOklch, oklchToHex, outOfBand } from '../../vendor/canvas-palette-v0.1.45/oklch.js';
 import Principles from './_palette-lab/Principles.jsx';
 import BackLink from '../components/BackLink';
 import SiteHomeEyebrow from '../components/SiteHomeEyebrow';

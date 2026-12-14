@@ -1,6 +1,6 @@
 import { defineComponent, shallowRef, computed, watch } from "vue";
 import { Palette } from "lucide-vue-next";
-import { PALETTES, TEXTURES, getSitePaletteId, setSitePalette, getSiteTextureId, setSiteTexture } from '../styles/canvasPalettes.js';
+import { PALETTES, TEXTURES, getSitePaletteId, setSitePalette, getSiteTextureId, setSiteTexture } from '../../vendor/canvas-palette-v0.1.45/palettes.js';
 import { setHoverCardsEnabled, useHoverCardsEnabled } from '../styles/hoverCards.js';
 
 /*

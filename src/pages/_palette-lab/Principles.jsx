@@ -1,5 +1,5 @@
 import { defineComponent, ref } from 'vue';
-import { oklchToHex, oklabDistance, SEPARATION_MIN } from '../../styles/oklch.js';
+import { oklchToHex, oklabDistance, SEPARATION_MIN } from '../../../vendor/canvas-palette-v0.1.45/oklch.js';
 
 /*
  * 配色四原理的可推版本。每一組都是「一支滑桿 ＋ 即時重算的色塊 ＋ 一個數字」，

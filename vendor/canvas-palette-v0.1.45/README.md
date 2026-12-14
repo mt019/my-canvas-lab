@@ -1,0 +1,1 @@
+Original framework-independent palette/texture and OKLCH modules from mt019/phenom-ui tag v0.1.45, preserving the actually published Canvas appearance controls. No React code/runtime. Kept as vendor source because ui-vue0.7.6 exposes empty/no-op texture APIs. Domain UI still uses ui-vue0.7.6. Source is unchanged; this is feature preservation, not new palette creation.

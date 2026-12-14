@@ -43,15 +43,14 @@ function routeFor(path) {
   if (PARAM_ROUTES[name]) return PARAM_ROUTES[name];
   return parts.length === 0 ? `/${name.toLowerCase()}` : `/${parts.map(kebab).join('/')}/${kebab(name)}`;
 }
-const PAGE_META = {
-  // token-exempt: per-page identity chip colors (data, not styling)
+const PAGE_META = { // token-exempt: per-page identity chip colors (data, not styling)
   VintageRec: {
     name: 'Vintage REC',
     desc: '復古色調與動態漏光，可預覽、選片段並壓縮匯出影片',
     Icon: Film,
     accent: 'var(--c-line)',
     accentText: 'var(--c-ink-faint)',
-    group: 'tool'
+    group: 'tool',
   },
   StatisticsLab: {
     name: '統計學實驗室',
@@ -62,9 +61,9 @@ const PAGE_META = {
     group: 'learn',
     en: {
       name: 'Statistics Lab',
-      desc: 'Interactive, sourced essays on why statistical methods have the shape they do and where they break'
+      desc: 'Interactive, sourced essays on why statistical methods have the shape they do and where they break',
     },
-    externalUrl: 'https://stat.phenomcanvas.com/'
+    externalUrl: 'https://stat.phenomcanvas.com/',
   },
   AutoTuner: {
     name: '自動調音器',
@@ -72,7 +71,7 @@ const PAGE_META = {
     Icon: Music2,
     accent: 'var(--c-line)',
     accentText: 'var(--c-ink-faint)',
-    group: 'tool'
+    group: 'tool',
   },
   UkuleleTuner: {
     name: '烏克麗麗調音器',
@@ -80,7 +79,7 @@ const PAGE_META = {
     Icon: Music,
     accent: '#d8e2dc',
     accentText: '#6d8b74',
-    group: 'tool'
+    group: 'tool',
   },
   VocalTuner: {
     name: '聲音調音器',
@@ -88,7 +87,7 @@ const PAGE_META = {
     Icon: Mic,
     accent: '#dde0f0',
     accentText: '#7a7ea8',
-    group: 'tool'
+    group: 'tool',
   },
   ElectricPiano: {
     name: 'Klavier',
@@ -96,7 +95,7 @@ const PAGE_META = {
     Icon: Piano,
     accent: '#dde0f0',
     accentText: '#6a6fa0',
-    group: 'tool'
+    group: 'tool',
   },
   // 使用者腳本區：總覽上首頁，三支各自的落地頁只從總覽進得去（listed: false）。
   // 安裝檔不在這個網域（2026-08-06 起放 GitHub，見 validate:userscripts 開頭），這裡只有說明頁。
@@ -111,7 +110,7 @@ const PAGE_META = {
     seoDesc: USERSCRIPTS_DESC,
     keywords: USERSCRIPTS_KEYWORDS,
     type: 'CollectionPage',
-    buildSchema: userscriptsSchema
+    buildSchema: userscriptsSchema,
   },
   LawItemLabeler: {
     name: '法規條文項次顯示器',
@@ -126,10 +125,7 @@ const PAGE_META = {
     keywords: scriptSeo('law-item-labeler').keywords,
     type: 'SoftwareApplication',
     buildSchema: scriptSchema('law-item-labeler'),
-    parent: {
-      name: '使用者腳本',
-      path: '/userscripts'
-    }
+    parent: { name: '使用者腳本', path: '/userscripts' },
   },
   SocialAutoExpand: {
     name: '社群貼文自動展開',
@@ -144,10 +140,7 @@ const PAGE_META = {
     keywords: scriptSeo('social-auto-expand').keywords,
     type: 'SoftwareApplication',
     buildSchema: scriptSchema('social-auto-expand'),
-    parent: {
-      name: '使用者腳本',
-      path: '/userscripts'
-    }
+    parent: { name: '使用者腳本', path: '/userscripts' },
   },
   Fjud: {
     name: '裁判書一鍵查詢',
@@ -162,10 +155,7 @@ const PAGE_META = {
     keywords: scriptSeo('fjud').keywords,
     type: 'SoftwareApplication',
     buildSchema: scriptSchema('fjud'),
-    parent: {
-      name: '使用者腳本',
-      path: '/userscripts'
-    }
+    parent: { name: '使用者腳本', path: '/userscripts' },
   },
   AirPollutionFee: {
     name: '空氣污染防制費',
@@ -173,7 +163,7 @@ const PAGE_META = {
     Icon: Wind,
     accent: '#d0dce8',
     accentText: '#3a5878',
-    group: 'analysis'
+    group: 'analysis',
   },
   FuelTaxBreakdown: {
     name: '日本油稅分析',
@@ -181,7 +171,7 @@ const PAGE_META = {
     Icon: Droplets,
     accent: '#f0e8d8',
     accentText: '#9a7e5a',
-    group: 'analysis'
+    group: 'analysis',
   },
   GovernmentDebt: {
     name: '政府債務地圖',
@@ -189,7 +179,7 @@ const PAGE_META = {
     Icon: Landmark,
     accent: '#c8d8e8',
     accentText: '#305878',
-    group: 'analysis'
+    group: 'analysis',
   },
   ManusMetaAcquisition: {
     name: 'Manus–Meta 跨境收購',
@@ -199,7 +189,7 @@ const PAGE_META = {
     accentText: '#3b4f78',
     // 實證研究而非議題解析：吃 intlTaxOps/manusCase.json，有分離資料層、可延伸的 IEL 研究案例
     // （見 memory project_manus_research），不是靜態制度拆解。
-    group: 'empirical'
+    group: 'empirical',
   },
   InternationalTaxOps: {
     name: '國際稅法前沿',
@@ -207,7 +197,7 @@ const PAGE_META = {
     Icon: Globe2,
     accent: '#d7e7e5',
     accentText: '#1f6f69',
-    group: 'analysis'
+    group: 'analysis',
   },
   FiscalEnforcementRisk: {
     name: '地方財政與遠洋捕撈',
@@ -215,7 +205,7 @@ const PAGE_META = {
     Icon: FileSearch,
     accent: '#dfe8dc',
     accentText: '#315f4d',
-    group: 'empirical'
+    group: 'empirical',
   },
   XiaohongshuRisk: {
     name: '小紅書資料集查核',
@@ -224,7 +214,7 @@ const PAGE_META = {
     Icon: ShieldAlert,
     accent: '#f2e4dd',
     accentText: '#9b5f4c',
-    group: 'empirical'
+    group: 'empirical',
   },
   ConstitutionalCourt: {
     name: '憲法法庭案例庫',
@@ -233,7 +223,7 @@ const PAGE_META = {
     accent: '#e8dae0',
     accentText: 'var(--tone-rose-tx)',
     group: 'empirical',
-    externalUrl: 'https://cc.phenomcanvas.com/constitutionalcourt/'
+    externalUrl: 'https://cc.phenomcanvas.com/constitutionalcourt/',
   },
   ChenYinke: {
     name: '陳寅恪《柳如是別傳》',
@@ -242,7 +232,7 @@ const PAGE_META = {
     accent: '#eae4d6',
     accentText: 'var(--tone-amber-tx)',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/chenyinke/'
+    externalUrl: 'https://studies.phenomcanvas.com/chenyinke/',
   },
   Tokugawa: {
     name: '德川日本入門',
@@ -251,7 +241,7 @@ const PAGE_META = {
     accent: '#e8e0d4',
     accentText: '#7a5f42',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/tokugawa/'
+    externalUrl: 'https://studies.phenomcanvas.com/tokugawa/',
   },
   ZhuJiahua: {
     name: '朱家驊研究室',
@@ -260,7 +250,7 @@ const PAGE_META = {
     accent: 'var(--tone-teal-bg)',
     accentText: 'var(--tone-teal-tx)',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/zhujiahua/'
+    externalUrl: 'https://studies.phenomcanvas.com/zhujiahua/',
   },
   GuZhun: {
     name: '顧準研究室',
@@ -269,7 +259,7 @@ const PAGE_META = {
     accent: 'var(--tone-plum-bg)',
     accentText: 'var(--tone-plum-tx)',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/guzhun/'
+    externalUrl: 'https://studies.phenomcanvas.com/guzhun/',
   },
   IiasPublications: {
     name: '中研院法研所出版品',
@@ -278,7 +268,7 @@ const PAGE_META = {
     accent: '#eae4d6',
     accentText: 'var(--tone-amber-tx)',
     group: 'corpus',
-    externalUrl: 'https://iias.phenomcanvas.com/'
+    externalUrl: 'https://iias.phenomcanvas.com/',
   },
   GermanLawCourseTimeline: {
     name: '法學名著選讀時序',
@@ -291,7 +281,7 @@ const PAGE_META = {
     Icon: GraduationCap,
     accent: '#ece5d5',
     accentText: '#7c5a43',
-    group: 'corpus'
+    group: 'corpus',
   },
   TranslationAtlas: {
     name: '翻譯工程總覽',
@@ -299,7 +289,7 @@ const PAGE_META = {
     Icon: Languages,
     accent: '#d5e0e8',
     accentText: '#246b8f',
-    group: 'corpus'
+    group: 'corpus',
   },
   JirsForeignLaw: {
     name: '司法院外國法翻譯總覽',
@@ -308,7 +298,7 @@ const PAGE_META = {
     accent: '#d9dfe6',
     accentText: '#3f5a72',
     group: 'corpus',
-    externalUrl: 'https://judicial-translations.phenomcanvas.com/'
+    externalUrl: 'https://judicial-translations.phenomcanvas.com/',
   },
   LegalGlossary: {
     name: '德語法學譯語表',
@@ -317,7 +307,7 @@ const PAGE_META = {
     accent: '#e8e1d2',
     accentText: '#7a6440',
     group: 'corpus',
-    externalUrl: 'https://judicial-translations.phenomcanvas.com/glossary/'
+    externalUrl: 'https://judicial-translations.phenomcanvas.com/glossary/',
   },
   Clay: {
     name: 'Clay｜紫砂與器物',
@@ -326,7 +316,7 @@ const PAGE_META = {
     accent: '#e6ddd6',
     accentText: '#7c5c46',
     group: 'humanities',
-    externalUrl: 'https://clay.phenomcanvas.com/'
+    externalUrl: 'https://clay.phenomcanvas.com/',
   },
   FamilyWealth: {
     name: 'Patrimonia｜家族財富研究室',
@@ -335,7 +325,7 @@ const PAGE_META = {
     accent: '#ece1d4',
     accentText: '#8a6035',
     group: 'corpus',
-    externalUrl: 'https://wealth.phenomcanvas.com/'
+    externalUrl: 'https://wealth.phenomcanvas.com/',
   },
   TaxLitigation: {
     name: '稅務訴訟計量研究',
@@ -343,7 +333,7 @@ const PAGE_META = {
     Icon: Receipt,
     accent: '#dde3ec',
     accentText: '#3c5470',
-    group: 'empirical'
+    group: 'empirical',
   },
   ECFAResearch: {
     name: 'ECFA 地圖',
@@ -351,7 +341,7 @@ const PAGE_META = {
     Icon: ScrollText,
     accent: '#eadde2',
     accentText: 'var(--tone-rose-tx)',
-    group: 'analysis'
+    group: 'analysis',
   },
   PaletteLab: {
     name: '色票試穿間',
@@ -359,7 +349,7 @@ const PAGE_META = {
     Icon: Palette,
     accent: '#e4e0d8',
     accentText: '#6f6455',
-    group: 'tool'
+    group: 'tool',
   },
   Notes: {
     name: '手記',
@@ -369,7 +359,7 @@ const PAGE_META = {
     accent: '#e7e2d8',
     accentText: '#6f6552',
     group: 'life',
-    listed: false
+    listed: false,
   },
   Brief: {
     name: '簡報',
@@ -377,7 +367,7 @@ const PAGE_META = {
     Icon: CalendarDays,
     accent: '#dde4ec',
     accentText: '#4a5f7a',
-    group: 'life'
+    group: 'life',
   },
   // 活動曆與讀的東西都從簡報的門口進去，不上首頁——首頁列站，站列它自己的東西。
   Reading: {
@@ -387,7 +377,7 @@ const PAGE_META = {
     accent: '#dde4ec',
     accentText: '#4a5f7a',
     group: 'life',
-    listed: false
+    listed: false,
   },
   Events: {
     name: '活動曆',
@@ -396,7 +386,7 @@ const PAGE_META = {
     accent: '#dde4ec',
     accentText: '#4a5f7a',
     group: 'life',
-    listed: false
+    listed: false,
   },
   VocalTraining: {
     name: '聲樂訓練・Vaccai 練習本',
@@ -409,7 +399,7 @@ const PAGE_META = {
     Icon: AudioLines,
     accent: '#e6dfe8',
     accentText: '#6f5f7a',
-    group: 'life'
+    group: 'life',
   },
   TaipeiFilmFestival: {
     name: '台北電影節・回顧',
@@ -417,14 +407,13 @@ const PAGE_META = {
     Icon: Film,
     accent: '#f2e3e7',
     accentText: '#945d70',
-    group: 'life'
-  }
+    group: 'life',
+  },
 };
 
 /* Home page identity palette (rose/mauve). Page-local by design — global
    tokens only carry neutral + brand roles; see docs/DESIGN.md. */
-const HOME_VARS = {
-  // token-exempt
+const HOME_VARS = { // token-exempt
   '--home-bg': '#fbf8f9',
   '--home-ink-strong': '#332b30',
   '--home-ink': '#3f3339',
@@ -437,7 +426,7 @@ const HOME_VARS = {
   '--home-arrow-hover': 'var(--tone-rose-tx)',
   '--home-hover': '#fffafb',
   '--home-glow-core': '#f6f0f2',
-  '--home-foot': '#b8a3ab'
+  '--home-foot': '#b8a3ab',
 };
 
 /* 順序＝首頁區塊的先後（每天會打開的 Brief 所在生活雷達放最前，研究與資料庫的主線緊接在後，
