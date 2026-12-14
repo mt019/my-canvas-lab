@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { defineComponent, onMounted } from 'vue';
 import AppearanceMenu from '../components/AppearanceMenu';
 import FontSizeControl, { useFontScale } from '../components/FontSizeControl';
 import DashboardLayout from '../components/lab/DashboardLayout';
@@ -20,15 +20,19 @@ import HistoryView from './_air-pollution-fee/HistoryView';
  * 費率查詢原本埋在「構成要件」底下一顆要點開的按鈕裡，現在自己是一個分頁：
  * 有吸頂分頁列之後就沒有理由再藏，它本來就是讀者最常來查的東西。
  */
-export default function AirPollutionFee() {
-  const [scale, setScale] = useFontScale();
-  const [tab, setTab] = useTabParam('tab', 'elements');
-
-  useEffect(() => {
+const AirPollutionFee = defineComponent({
+name: 'AirPollutionFee',
+setup(props, { slots }) {
+const { scale: scaleState, setScale } = useFontScale();
+const [tabState, setTab] = useTabParam('tab', 'elements');
+onMounted(() => {
     document.title = '空氣污染防制費｜Canvas Lab';
-  }, []);
+  });
+return () => {
 
-  return (
+const scale = scaleState.value;
+const tab = tabState.value;
+return (
     <DashboardLayout
       scale={scale}
       headerRight={
@@ -64,9 +68,12 @@ export default function AirPollutionFee() {
       {tab === 'finance' ? <FinanceView /> : null}
       {tab === 'history' ? <HistoryView /> : null}
 
-      <p className="mt-12 border-t border-line-soft pt-5 text-token-xs leading-relaxed text-ink-muted">
+      <p class="mt-12 border-t border-line-soft pt-5 text-token-xs leading-relaxed text-ink-muted">
         依據空污法第 16 條及相關費率附表（固定污染源）。僅供學術研究參考，實務請以環境部官方公告為準。
       </p>
     </DashboardLayout>
   );
+};
 }
+});
+export default AirPollutionFee;

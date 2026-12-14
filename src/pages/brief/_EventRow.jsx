@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { defineComponent, shallowRef, computed, watch, onMounted } from "vue";
 import { dateSegments, dayDiff, entryText, eventFacts, inDays, isOngoing, md, posterOf, sourceLabel } from './data';
 import MarkButton from './_MarkButton';
 import { eventRecord } from './marks';
@@ -28,54 +28,67 @@ import { eventRecord } from './marks';
  * 而某個地方還留著舊的那一份（2026-08-26 就是這樣裂的，見 data.js 的 posterOf）。兩種都
  * 修得掉，但修好之前讀者看到的不該是一個帶著 alt 文字的破圖框，那一列其餘的字都是好的。
  */
-function Poster({ event }) {
-  const src = posterOf(event);
-  const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [src]);
-  if (!src || broken) return null;
-  return (
-    <a
-      href={src}
-      target="_blank"
-      rel="noreferrer"
-      title="在新分頁開啟活動圖"
-      className="group block w-[30%] min-w-[4.5rem] max-w-[9rem] shrink-0 cursor-zoom-in self-start overflow-hidden rounded-token-sm border border-line-soft"
-    >
-      <img
-        src={src}
-        alt={`${event.title}活動圖`}
-        loading="lazy"
-        onError={() => setBroken(true)}
-        className="block h-auto w-full transition-opacity duration-fast group-hover:opacity-80"
-      />
-    </a>
-  );
-}
-
+const Poster = defineComponent({
+  name: "Poster",
+  props: {
+    event: null
+  },
+  setup(_props, {
+    slots: _slots
+  }) {
+    const event = computed(() => _props.event);
+    const src = computed(() => posterOf(event.value));
+    const broken = shallowRef(false);
+    onMounted(() => {
+      watch(() => [src.value], (_next, _previous, onCleanup) => {
+        const cleanup = (() => broken.value = false)();
+        if (typeof cleanup === "function") onCleanup(cleanup);
+      }, {
+        immediate: true,
+        flush: "post"
+      });
+    });
+    return () => {
+      if (!src.value || broken.value) return null;
+      return <a href={src.value} target="_blank" rel="noreferrer" title="在新分頁開啟活動圖" class="group block w-[30%] min-w-[4.5rem] max-w-[9rem] shrink-0 cursor-zoom-in self-start overflow-hidden rounded-token-sm border border-line-soft">
+      <img src={src.value} alt={`${event.value.title}活動圖`} loading="lazy" onError={() => broken.value = true} class="block h-auto w-full transition-opacity duration-fast group-hover:opacity-80" />
+    </a>;
+    };
+  }
+});
 /*
  * 日期欄。跨日的印起訖，跟「幾天後／進行中」一起放。closing 那一區另外印門什麼時候關——
  * 那一區排序的依據是關門日不是活動日，不把它印出來，讀者看到的順序會像亂的。
  */
-function When({ event, today, closesIn }) {
-  const d = dateSegments(event);
-  return (
-    <div className="text-token-xs leading-relaxed tabular-nums text-ink">
-      <span className="whitespace-nowrap">{d.start}</span>
-      {d.end ? <>–<span className="whitespace-nowrap">{d.end}</span></> : null}
-      {d.time ? <span className="whitespace-nowrap"> {d.time}</span> : null}{' '}
-      <span className="whitespace-nowrap text-ink-faint">
-        {isOngoing(event, today) ? '進行中' : inDays(dayDiff(today, event.date))}
+const When = defineComponent({
+  name: "When",
+  props: {
+    event: null,
+    today: null,
+    closesIn: null
+  },
+  setup(_props, {
+    slots: _slots
+  }) {
+    const event = computed(() => _props.event);
+    const today = computed(() => _props.today);
+    const closesIn = computed(() => _props.closesIn);
+    const d = computed(() => dateSegments(event.value));
+    return () => {
+      return <div class="text-token-xs leading-relaxed tabular-nums text-ink">
+      <span class="whitespace-nowrap">{d.value.start}</span>
+      {d.value.end ? <>–<span class="whitespace-nowrap">{d.value.end}</span></> : null}
+      {d.value.time ? <span class="whitespace-nowrap"> {d.value.time}</span> : null}{' '}
+      <span class="whitespace-nowrap text-ink-faint">
+        {isOngoing(event.value, today.value) ? '進行中' : inDays(dayDiff(today.value, event.value.date))}
       </span>
-      {closesIn != null ? (
-        <div className="text-ink-muted">
-          {`${md(event.closesAt)} ${event.closesAtKind}${event.mayCloseWhenFull ? '，可能更早' : ''}` +
-            ` · ${closesIn === 0 ? '今天最後一天' : `剩 ${closesIn} 天`}`}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
+      {closesIn.value != null ? <div class="text-ink-muted">
+          {`${md(event.value.closesAt)} ${event.value.closesAtKind}${event.value.mayCloseWhenFull ? '，可能更早' : ''}` + ` · ${closesIn.value === 0 ? '今天最後一天' : `剩 ${closesIn.value} 天`}`}
+        </div> : null}
+    </div>;
+    };
+  }
+});
 /*
  * event：來自公開投影或本機快照的一筆活動。
  * showSource：第二行要不要印來源（同一區已經寫明來源時就不必再印一次）。
@@ -85,81 +98,82 @@ function When({ event, today, closesIn }) {
  * ended：這場已經結束了。已結束又沒標過的不畫「我要去」——那顆按鈕對一場開完的活動沒有
  *   意義；已經標了要去卻沒去成的照畫，只是那個狀態叫待確認（不自動假定有到場）。
  */
-export default function EventRow({ event, today, showSource = false, closesIn, going, went, registered, extra = null, ended = false }) {
-  const entry = entryText(event, today);
-  const facts = eventFacts(event);
-  const showEntry = Boolean(entry.text);
-  const goingOn = Boolean(going?.has(event.id));
-  const wentOn = Boolean(went?.has(event.id));
-  const registeredOn = Boolean(registered?.has(event.id));
-
-  return (
-    <div className="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-line-soft py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
-      <When event={event} today={today} closesIn={closesIn} />
-      <div className="flex min-w-0 gap-3 sm:gap-4">
-        <Poster event={event} />
-        <div className="min-w-0 flex-1">
-          <a
-            href={event.detailUrl ?? event.eventUrl ?? event.url ?? undefined}
-            target="_blank"
-            rel="noreferrer"
-            className="text-token-sm leading-snug text-ink transition-colors duration-fast hover:text-accent"
-          >
-            {event.title}
+export default defineComponent({
+  name: "EventRow",
+  props: {
+    event: null,
+    today: null,
+    showSource: {
+      default: () => false
+    },
+    closesIn: null,
+    going: null,
+    went: null,
+    registered: null,
+    extra: {
+      default: () => null
+    },
+    ended: {
+      default: () => false
+    }
+  },
+  setup(_props, {
+    slots: _slots
+  }) {
+    const event = computed(() => _props.event);
+    const today = computed(() => _props.today);
+    const showSource = computed(() => _props.showSource);
+    const closesIn = computed(() => _props.closesIn);
+    const going = computed(() => _props.going);
+    const went = computed(() => _props.went);
+    const registered = computed(() => _props.registered);
+    const extra = computed(() => _props.extra);
+    const ended = computed(() => _props.ended);
+    const entry = computed(() => entryText(event.value, today.value));
+    const facts = computed(() => eventFacts(event.value));
+    const showEntry = computed(() => Boolean(entry.value.text));
+    const goingOn = computed(() => Boolean(going.value?.has(event.value.id)));
+    const wentOn = computed(() => Boolean(went.value?.has(event.value.id)));
+    const registeredOn = computed(() => Boolean(registered.value?.has(event.value.id)));
+    return () => {
+      return <div class="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-line-soft py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
+      <When event={event.value} today={today.value} closesIn={closesIn.value} />
+      <div class="flex min-w-0 gap-3 sm:gap-4">
+        <Poster event={event.value} />
+        <div class="min-w-0 flex-1">
+          <a href={event.value.detailUrl ?? event.value.eventUrl ?? event.value.url ?? undefined} target="_blank" rel="noreferrer" class="text-token-sm leading-snug text-ink transition-colors duration-fast hover:text-accent">
+            {event.value.title}
           </a>
-          {event.status === '暫訂' ? <span className="ml-1.5 text-token-xs text-ink-faint">（暫訂）</span> : null}
-          <div className="text-token-xs leading-relaxed text-ink-faint">
-            {showSource ? <span className="text-ink-muted">{event.sourceLabel ?? sourceLabel(event.source)}</span> : null}
-            {showSource && facts.length ? ' · ' : ''}
-            {facts.join(' · ')}
+          {event.value.status === '暫訂' ? <span class="ml-1.5 text-token-xs text-ink-faint">（暫訂）</span> : null}
+          <div class="text-token-xs leading-relaxed text-ink-faint">
+            {showSource.value ? <span class="text-ink-muted">{event.value.sourceLabel ?? sourceLabel(event.value.source)}</span> : null}
+            {showSource.value && facts.value.length ? ' · ' : ''}
+            {facts.value.join(' · ')}
           </div>
-          {event.scheduleNote ? (
-            <div className="text-token-xs leading-relaxed text-ink-faint">{event.scheduleNote}</div>
-          ) : null}
-          {event.description ? (
-            <p className="mt-1 line-clamp-2 text-token-xs leading-relaxed text-ink-muted">{event.description}</p>
-          ) : null}
-          {showEntry || event.registerUrl || event.registerSourceUrl || going || went || registered || extra ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-token-xs tabular-nums">
-              {showEntry ? <span className={entry.loud ? 'text-ink' : 'text-ink-faint'}>{entry.text}</span> : null}
-              {event.registerUrl ? (
-                <a href={event.registerUrl} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">
+          {event.value.scheduleNote ? <div class="text-token-xs leading-relaxed text-ink-faint">{event.value.scheduleNote}</div> : null}
+          {event.value.description ? <p class="mt-1 line-clamp-2 text-token-xs leading-relaxed text-ink-muted">{event.value.description}</p> : null}
+          {showEntry.value || event.value.registerUrl || event.value.registerSourceUrl || going.value || went.value || registered.value || extra.value ? <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-token-xs tabular-nums">
+              {showEntry.value ? <span class={entry.value.loud ? 'text-ink' : 'text-ink-faint'}>{entry.value.text}</span> : null}
+              {event.value.registerUrl ? <a href={event.value.registerUrl} target="_blank" rel="noreferrer" class="text-accent underline underline-offset-2">
                   報名
-                </a>
-              ) : null}
-              {closesIn !== undefined && event.registerSourceUrl ? (
-                <a href={event.registerSourceUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                </a> : null}
+              {closesIn.value !== undefined && event.value.registerSourceUrl ? <a href={event.value.registerSourceUrl} target="_blank" rel="noreferrer" class="underline underline-offset-2">
                   期限出處
-                </a>
-              ) : null}
-              {going && (!ended || goingOn) ? (
-                <MarkButton
-                  on={goingOn}
-                  onToggle={() => {
-                    if (!goingOn) went?.remove(event.id);
-                    going.toggle(eventRecord(event));
-                  }}
-                  label={ended && goingOn ? '待確認' : '我要去'}
-                />
-              ) : null}
-              {registered && (!ended || registeredOn) ? (
-                <MarkButton on={registeredOn} onToggle={() => registered.toggle(eventRecord(event))} label="已報名" />
-              ) : null}
-              {went ? (
-                <MarkButton
-                  on={wentOn}
-                  onToggle={() => {
-                    if (!wentOn) going?.remove(event.id);
-                    went.toggle(eventRecord(event));
-                  }}
-                  label="我去了"
-                />
-              ) : null}
-              {extra}
-            </div>
-          ) : null}
+                </a> : null}
+              {going.value && (!ended.value || goingOn.value) ? <MarkButton on={goingOn.value} onToggle={() => {
+                if (!goingOn.value) went.value?.remove(event.value.id);
+                going.value.toggle(eventRecord(event.value));
+              }} label={ended.value && goingOn.value ? '待確認' : '我要去'} /> : null}
+              {registered.value && (!ended.value || registeredOn.value) ? <MarkButton on={registeredOn.value} onToggle={() => registered.value.toggle(eventRecord(event.value))} label="已報名" /> : null}
+              {went.value ? <MarkButton on={wentOn.value} onToggle={() => {
+                if (!wentOn.value) going.value?.remove(event.value.id);
+                went.value.toggle(eventRecord(event.value));
+              }} label="我去了" /> : null}
+              {extra.value}
+            </div> : null}
         </div>
       </div>
-    </div>
-  );
-}
+    </div>;
+    };
+  }
+});

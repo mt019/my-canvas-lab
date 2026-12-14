@@ -114,7 +114,7 @@ const PROVIDES_BACK = /<(?:PageShell|DashboardLayout|SiteHeader|BackLink)\b/;
 function providesBack(path, source, followed = false) {
   if (PROVIDES_BACK.test(source)) return true;
   if (followed) return false;
-  for (const m of source.matchAll(/^import\s+\w+\s+from\s+'(\.[^']+)'/gm)) {
+  for (const m of source.matchAll(/^import\s+\w+\s+from\s+['"](\.[^'"]+)['"]/gm)) {
     const spec = m[1];
     if (!/(^|\/)_/.test(spec.split('/').pop())) continue;
     const target = join(path, '..', spec.endsWith('.jsx') ? spec : `${spec}.jsx`);
@@ -266,12 +266,14 @@ for (const path of routePages) {
 // 現在 `BackLink` 沒有 `className` 這個 prop：隱形、字級、hover 色、hover 熱區都在
 // src/components/BackLink.jsx 裡，呼叫端只決定它放在哪、要不要留間距。要換某頁的 hover
 // 色，就在該頁本來就有的頁面級變數表加一行 `--backlink-accent`。
+// Vue JSX uses class; keep checking legacy className as well. Scan the whole
+// opening tag so formatting a component's props onto separate lines cannot hide it.
 for (const path of walk('src').filter((p) => /\.jsx$/.test(p))) {
-  const lines = readFileSync(path, 'utf8').split('\n');
-  for (const [i, line] of lines.entries()) {
-    if (!/<BackLink\b[^>]*\bclassName=/.test(line)) continue;
+  const source = readFileSync(path, 'utf8');
+  for (const match of source.matchAll(/<BackLink\b[^>]*\b(?:className|class)\s*=/g)) {
+    const line = source.slice(0, match.index).split('\n').length;
     failures.push(
-      `${relative('.', path)}:${i + 1}：又給返回鍵傳樣式了。BackLink 沒有 className——`
+      `${relative('.', path)}:${line}：又給返回鍵傳樣式了。BackLink 不接受 class／className——`
       + '外觀與隱形都歸元件（src/components/BackLink.jsx），要換 hover 色就在該頁的頁面級'
       + '變數表加一行 `--backlink-accent`',
     );

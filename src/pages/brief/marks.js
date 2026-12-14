@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { computed, onMounted, onBeforeUnmount, reactive, shallowRef } from 'vue';
 import data from '../../data/brief-events.json';
 import { queuePersonalMutation, watchPersonalState } from '../../personal-state/sync';
 import { sourceLabel } from './data';
@@ -144,19 +144,20 @@ const write = (key, value) => {
  * 同一件事講不同的話。
  */
 function useStorageSync(key, reload) {
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key === key) reload();
-    };
+  let unwatch;
+  const onStorage = (e) => {
+    if (e.key === key) reload();
+  };
+  onMounted(() => {
     window.addEventListener('storage', onStorage);
-    const unwatch = watchPersonalState((changedKey) => {
+    unwatch = watchPersonalState((changedKey) => {
       if (changedKey === key) reload();
     });
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      unwatch();
-    };
-  }, [key, reload]);
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('storage', onStorage);
+    unwatch?.();
+  });
 }
 
 /*
@@ -165,32 +166,24 @@ function useStorageSync(key, reload) {
  * 第一次來的人，seen 是空的＝247 篇全部沒看過＝日報就是全部。那是對的：你確實沒看過。
  */
 export function useSeen() {
-  const [marks, setMarks] = useState(() => readIds(KEYS.seen));
-  useStorageSync(KEYS.seen, useCallback(() => setMarks(readIds(KEYS.seen)), []));
-
-  const has = useCallback((id) => marks.has(id), [marks]);
-
-  const add = useCallback((ids) => {
-    setMarks((prev) => {
-      const next = new Set([...prev, ...ids]);
-      write(KEYS.seen, next);
-      ids.forEach((id) => queuePersonalMutation({
-        state: 'seen', entityType: 'brief', entityId: id, active: true,
-      }));
-      return next;
-    });
-  }, []);
-
-  const clear = useCallback(() => {
-    setMarks(() => {
-      marks.forEach((id) => queuePersonalMutation({
-        state: 'seen', entityType: 'brief', entityId: id, active: false,
-      }));
-      write(KEYS.seen, new Set());
-      return new Set();
-    });
-  }, [marks]);
-
+  const marks = shallowRef(readIds(KEYS.seen));
+  useStorageSync(KEYS.seen, () => { marks.value = readIds(KEYS.seen); });
+  const has = (id) => marks.value.has(id);
+  const add = (ids) => {
+    const next = new Set([...marks.value, ...ids]);
+    write(KEYS.seen, next);
+    ids.forEach((id) => queuePersonalMutation({
+      state: 'seen', entityType: 'brief', entityId: id, active: true,
+    }));
+    marks.value = next;
+  };
+  const clear = () => {
+    marks.value.forEach((id) => queuePersonalMutation({
+      state: 'seen', entityType: 'brief', entityId: id, active: false,
+    }));
+    write(KEYS.seen, new Set());
+    marks.value = new Set();
+  };
   return { marks, has, add, clear };
 }
 
@@ -202,47 +195,31 @@ export function useSeen() {
  * 什麼都畫不出來。
  */
 function useRecords(key, state, entityType) {
-  const [marks, setMarks] = useState(() => readRecords(key));
-  useStorageSync(key, useCallback(() => setMarks(readRecords(key)), [key]));
-
-  const has = useCallback((id) => marks.has(id), [marks]);
-
-  const toggle = useCallback(
-    (record) => {
-      setMarks((prev) => {
-        const next = new Map(prev);
-        const active = !next.has(record.id);
-        if (!active) next.delete(record.id);
-        else next.set(record.id, record);
-        write(key, next);
-        queuePersonalMutation({ state, entityType, entityId: record.id, active, metadata: record });
-        return next;
-      });
-    },
-    [key, state, entityType],
-  );
-
-  const remove = useCallback(
-    (id) => {
-      setMarks((prev) => {
-        const next = new Map(prev);
-        next.delete(id);
-        write(key, next);
-        queuePersonalMutation({ state, entityType, entityId: id, active: false });
-        return next;
-      });
-    },
-    [key, state, entityType],
-  );
+  const marks = shallowRef(readRecords(key));
+  useStorageSync(key, () => { marks.value = readRecords(key); });
+  const has = (id) => marks.value.has(id);
+  const toggle = (record) => {
+    const next = new Map(marks.value);
+    const active = !next.has(record.id);
+    if (!active) next.delete(record.id);
+    else next.set(record.id, record);
+    write(key, next);
+    queuePersonalMutation({ state, entityType, entityId: record.id, active, metadata: record });
+    marks.value = next;
+  };
+  const remove = (id) => {
+    const next = new Map(marks.value);
+    next.delete(id);
+    write(key, next);
+    queuePersonalMutation({ state, entityType, entityId: id, active: false });
+    marks.value = next;
+  };
 
   /* 最近標的在前面。這是這一份清單唯一的排序，而且是它自己的時間軸——不照東西本身的
      日期排：你上禮拜留的那篇 2019 年的論文，是上禮拜的事，不是 2019 年的事。 */
-  const list = useMemo(
-    () => [...marks.values()].sort((a, b) => (b.markedAt ?? '').localeCompare(a.markedAt ?? '')),
-    [marks],
-  );
-
-  return { marks, has, toggle, remove, list, size: marks.size };
+  const list = computed(() => [...marks.value.values()].sort((a, b) => (b.markedAt ?? '').localeCompare(a.markedAt ?? '')));
+  const size = computed(() => marks.value.size);
+  return reactive({ marks, has, toggle, remove, list, size });
 }
 
 export const useKept = () => useRecords(KEYS.kept, 'kept', 'item');

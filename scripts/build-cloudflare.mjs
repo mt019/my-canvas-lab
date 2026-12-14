@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './site-config.mjs';
 
@@ -28,3 +28,5 @@ run('npm', ['run', 'verify:policy']);
 run('node', ['scripts/build.mjs']);
 run('node', ['scripts/stage-cloudflare.mjs']);
 run('node', ['scripts/validate-cloudflare-artifact.mjs']);
+
+writeFileSync(join(ROOT, 'dist/deployment-manifest.json'), JSON.stringify({schemaVersion:1,site:'canvas',hostname:'canvas.phenomcanvas.com',framework:'vue',versions:{vue:'3.5.44'},webRepository:'mt019/my-canvas-lab',webCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim(),dataRepository:null,dataCommit:null},null,2)+'\n');

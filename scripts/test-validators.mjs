@@ -93,6 +93,7 @@ const cases = [
   },
   {
     npmScript: 'validate:prose',
+    sourceJsx: true,
     script: 'scripts/validate-prose-typography.mjs',
     // 級距是 1.85／1.8／1.7；1.95 正是德川頁當初憑感覺填出來的那個值。
     setup: () =>
@@ -116,6 +117,7 @@ const cases = [
   },
   {
     npmScript: 'validate:floating',
+    sourceJsx: true,
     script: 'scripts/validate-floating-surfaces.mjs',
     setup: () =>
       tempFile(
@@ -145,6 +147,7 @@ const cases = [
   },
   {
     npmScript: 'validate:shell',
+    sourceJsx: true,
     script: 'scripts/validate-shell-chrome.mjs',
     // 寬容器（max-w-6xl + mx-auto）手寫 px-4 sm:px-6，該走 shellPadding.js 卻沒走。
     setup: () =>
@@ -290,6 +293,43 @@ const cases = [
   },
 ];
 
+// Native Vue source fixtures exercise the same policy through setup render
+// functions and class attributes. They are source only: no Vue runtime required.
+cases.push(
+  {
+    npmScript: 'validate:prose', sourceJsx: true,
+    label: 'validate:prose（Vue JSX）',
+    script: 'scripts/validate-prose-typography.mjs',
+    expectedDiagnostic: 'leading-[1.95]',
+    setup: () => tempFile('src/components/__validator_test_vue_prose.jsx',
+      'export default defineComponent({ setup() { return () => <p class="leading-[1.95]">test</p>; } });\n'),
+  },
+  {
+    npmScript: 'validate:floating', sourceJsx: true,
+    label: 'validate:floating（Vue JSX）',
+    script: 'scripts/validate-floating-surfaces.mjs',
+    expectedDiagnostic: 'group-hover:block',
+    setup: () => tempFile('src/components/__validator_test_vue_floating.jsx',
+      'export default defineComponent({ setup() { return () => <div class="hidden group-hover:block">peek</div>; } });\n'),
+  },
+  {
+    npmScript: 'validate:shell', sourceJsx: true,
+    label: 'validate:shell（Vue JSX 內距）',
+    script: 'scripts/validate-shell-chrome.mjs',
+    expectedDiagnostic: '寬容器手寫了水平內距',
+    setup: () => tempFile('src/components/__validator_test_vue_shell.jsx',
+      'export default defineComponent({ setup() { return () => <div class="max-w-6xl mx-auto px-4 sm:px-6">test</div>; } });\n'),
+  },
+  {
+    npmScript: 'validate:shell', sourceJsx: true,
+    label: 'validate:shell（Vue 多行返回鍵）',
+    script: 'scripts/validate-shell-chrome.mjs',
+    expectedDiagnostic: '又給返回鍵傳樣式',
+    setup: () => tempFile('src/components/__validator_test_vue_backlink.jsx',
+      'export default defineComponent({ setup() { return () => <BackLink\n  class="text-accent"\n/>; } });\n'),
+  },
+);
+
 // ── 執行 ────────────────────────────────────────────────────────────────
 
 // 先確認這份清單跟 verify:policy 是同一批。新加一支閘卻沒有配測試案例，是這支腳本
@@ -311,14 +351,16 @@ if (missing.length || stale.length) {
   process.exit(1);
 }
 
+// Use only reversible source fixtures while another agent integrates App/data.
+const selectedCases = process.argv.includes('--source-jsx') ? cases.filter(c => c.sourceJsx) : cases;
 const beforeStatus = gitStatus();
 
-console.log(`${covered.size} 支閘、${cases.length} 個案例，與 verify:policy 逐一對上，跑基線＋違規：\n`);
+console.log(`${covered.size} 支閘、${selectedCases.length} 個案例，與 verify:policy 逐一對上，跑基線＋違規：\n`);
 
 let anyUnexpected = false;
 const results = [];
 
-for (const c of cases) {
+for (const c of selectedCases) {
   const base = run(c.script);
   const baseOk = base.code === 0;
 
@@ -341,7 +383,7 @@ for (const c of cases) {
     }
   }
 
-  const violOk = viol ? viol.code !== 0 : false;
+  const violOk = viol ? viol.code !== 0 && (!c.expectedDiagnostic || viol.stderr.includes(c.expectedDiagnostic)) : false;
   const ok = baseOk && violOk && !setupError;
   if (!ok) anyUnexpected = true;
 
@@ -366,7 +408,7 @@ for (const c of cases) {
   results.push({ ...c, baseOk, violOk, setupError, violCode: viol?.code ?? null });
 }
 
-const uncovered = [];
+const uncovered = [...covered].filter(name => !selectedCases.some(c => c.npmScript === name)).map(name => ({ name, reason: '未在 --source-jsx 範圍內' }));
 console.log(`\n未涵蓋：${uncovered.length === 0 ? `無——${covered.size} 支閘全部有雙向測試案例` : ''}`);
 for (const u of uncovered) console.log(`  - ${u.name}：${u.reason}`);
 

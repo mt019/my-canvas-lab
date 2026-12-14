@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { onBeforeUnmount, onMounted, readonly, shallowRef } from 'vue';
 
 /*
  * 浮出註卡的開關。與色票、紙紋同一層的閱讀偏好：存 localStorage、開頁即生效、
@@ -35,6 +35,13 @@ function subscribe(fn) {
 }
 
 export function useHoverCardsEnabled() {
-  // 第三個參數是 prerender 用的：伺服器端沒有 localStorage，一律當開。
-  return useSyncExternalStore(subscribe, getHoverCardsEnabled, () => true);
+  const enabled = shallowRef(getHoverCardsEnabled());
+  let unsubscribe;
+  onMounted(() => {
+    const reload = () => { enabled.value = getHoverCardsEnabled(); };
+    unsubscribe = subscribe(reload);
+    reload();
+  });
+  onBeforeUnmount(() => { unsubscribe?.(); });
+  return readonly(enabled);
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { defineComponent, onMounted } from 'vue';
 import AppearanceMenu from '../components/AppearanceMenu';
 import FontSizeControl, { useFontScale } from '../components/FontSizeControl';
 import DashboardLayout from '../components/lab/DashboardLayout';
@@ -18,15 +18,19 @@ import data from '../data/taxLitigation.json';
  * three are visible tabs regardless, because the badge on the page itself is
  * the honest signal, not whether the button exists.
  */
-export default function TaxLitigation() {
-  const [scale, setScale] = useFontScale();
-  const [{ tab }, setTabs] = useTabParams({ tab: 'overview' });
-
-  useEffect(() => {
+const TaxLitigation = defineComponent({
+name: 'TaxLitigation',
+setup(props, { slots }) {
+const { scale: scaleState, setScale } = useFontScale();
+const { values: tabState, setValues: setTabs } = useTabParams({ tab: 'overview' });
+onMounted(() => {
     document.title = '稅務訴訟計量研究｜Canvas Lab';
-  }, []);
+  });
+return () => {
 
-  return (
+const scale = scaleState.value;
+const { tab } = tabState.value;
+return (
     <DashboardLayout
       scale={scale}
       headerRight={
@@ -59,4 +63,7 @@ export default function TaxLitigation() {
       {tab === 'methods' ? <MethodsView population={data.population} methods={data.methods} /> : null}
     </DashboardLayout>
   );
+};
 }
+});
+export default TaxLitigation;

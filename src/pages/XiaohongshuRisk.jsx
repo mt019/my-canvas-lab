@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { defineComponent, onMounted } from 'vue';
+import { ExternalLink } from 'lucide-vue-next';
 import AppearanceMenu from '../components/AppearanceMenu';
 import FontSizeControl, { useFontScale } from '../components/FontSizeControl';
 import DashboardLayout from '../components/lab/DashboardLayout';
@@ -24,95 +24,155 @@ const STRENGTH_TONE = {
   'official-construction': 'warning',
 };
 
-function SectionHead({ id, children }) {
-  return <h2 id={id} className="font-display text-token-xl leading-tight text-ink">{children}</h2>;
-}
+const SectionHead = defineComponent({
+name: 'SectionHead',
+props: ["id"],
+setup(props, { slots }) {
 
-function SubHead({ id, children }) {
-  return <h3 id={id} className="mb-3 mt-6 font-display text-token-base text-ink-muted">{children}</h3>;
+return () => {
+const { id } = props;
+
+return <h2 id={id} class="font-display text-token-xl leading-tight text-ink">{slots.default?.()}</h2>;
+};
 }
+});
+
+const SubHead = defineComponent({
+name: 'SubHead',
+props: ["id"],
+setup(props, { slots }) {
+
+return () => {
+const { id } = props;
+
+return <h3 id={id} class="mb-3 mt-6 font-display text-token-base text-ink-muted">{slots.default?.()}</h3>;
+};
+}
+});
 
 // Left-border callout on paper — no filled card (the big empty rounded card is banned).
-function KeyPoint({ children }) {
-  return (
-    <p className="border-l-2 border-accent pl-4 text-token-base font-medium leading-relaxed text-ink">
-      {children}
+const KeyPoint = defineComponent({
+name: 'KeyPoint',
+setup(props, { slots }) {
+
+return () => {
+
+
+return (
+    <p class="border-l-2 border-accent pl-4 text-token-base font-medium leading-relaxed text-ink">
+      {slots.default?.()}
     </p>
   );
+};
 }
+});
 
 // Pale fill + thin accent keyline; width driven by pct (0–100).
 function bar(pct, thin) {
   const h = thin ? 'h-2' : 'h-2.5';
   return (
-    <div className={`${h} rounded-full bg-surface`}>
+    <div class={`${h} rounded-full bg-surface`}>
       <div
-        className={`${h} rounded-full border border-accent bg-accent-soft`}
+        class={`${h} rounded-full border border-accent bg-accent-soft`}
         style={{ width: `${Math.max(3, Math.min(100, pct))}%` }}
       />
     </div>
   );
 }
 
-function MetricBar({ label, pct, count, total, note }) {
-  return (
+const MetricBar = defineComponent({
+name: 'MetricBar',
+props: ["label","pct","count","total","note"],
+setup(props, { slots }) {
+
+return () => {
+const { label, pct, count, total, note } = props;
+
+return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between gap-3">
-        <span className="text-token-sm text-ink">{label}</span>
-        <span className="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">
-          <span className="text-token-sm font-semibold text-ink">{pct}%</span>
-          {typeof count === 'number' ? <span className="ml-2 text-token-xs">{count}/{total}</span> : null}
+      <div class="mb-1 flex items-baseline justify-between gap-3">
+        <span class="text-token-sm text-ink">{label}</span>
+        <span class="shrink-0 whitespace-nowrap tabular-nums text-ink-muted">
+          <span class="text-token-sm font-semibold text-ink">{pct}%</span>
+          {typeof count === 'number' ? <span class="ml-2 text-token-xs">{count}/{total}</span> : null}
         </span>
       </div>
       {bar(pct)}
-      {note ? <p className="mt-1 text-token-xs leading-relaxed text-ink-faint">{note}</p> : null}
+      {note ? <p class="mt-1 text-token-xs leading-relaxed text-ink-faint">{note}</p> : null}
     </div>
   );
+};
 }
+});
 
-function BreakdownBars({ rows }) {
-  const max = Math.max(...rows.map((r) => r.pct), 1);
-  return (
-    <div className="space-y-2.5">
+const BreakdownBars = defineComponent({
+name: 'BreakdownBars',
+props: ["rows"],
+setup(props, { slots }) {
+
+return () => {
+const { rows } = props;
+
+const max = Math.max(...rows.map((r) => r.pct), 1);
+return (
+    <div class="space-y-2.5">
       {rows.map((row) => (
         <div key={row.label}>
-          <div className="mb-1 flex items-baseline justify-between gap-3">
-            <span className="text-token-sm text-ink">{row.label}</span>
-            <span className="shrink-0 whitespace-nowrap tabular-nums text-token-sm text-ink-muted">{row.pct}%</span>
+          <div class="mb-1 flex items-baseline justify-between gap-3">
+            <span class="text-token-sm text-ink">{row.label}</span>
+            <span class="shrink-0 whitespace-nowrap tabular-nums text-token-sm text-ink-muted">{row.pct}%</span>
           </div>
           {bar((row.pct / max) * 100, true)}
         </div>
       ))}
     </div>
   );
+};
 }
+});
 
-function Excerpt({ item }) {
-  return (
-    <div className="border-t border-line-soft py-3">
-      <div className="mb-1 flex flex-wrap items-center gap-2">
+const Excerpt = defineComponent({
+name: 'Excerpt',
+props: ["item"],
+setup(props, { slots }) {
+
+return () => {
+const { item } = props;
+
+return (
+    <div class="border-t border-line-soft py-3">
+      <div class="mb-1 flex flex-wrap items-center gap-2">
         <Badge tone="neutral">{item.caseType}</Badge>
-        <span className="text-token-xs text-ink-faint">{item.date} · {item.city}</span>
+        <span class="text-token-xs text-ink-faint">{item.date} · {item.city}</span>
       </div>
-      <p className="text-token-sm leading-relaxed text-ink-muted">{item.excerpt}……</p>
+      <p class="text-token-sm leading-relaxed text-ink-muted">{item.excerpt}……</p>
     </div>
   );
+};
 }
+});
 
-function LayerSection({ layer }) {
-  const breakdown = layer.registerSplit ?? layer.vectorBreakdown;
-  const breakdownTitle = layer.registerSplit ? '語域分布' : '真正的接觸／金流媒介';
-  return (
-    <section className="mb-14">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+const LayerSection = defineComponent({
+name: 'LayerSection',
+props: ["layer"],
+setup(props, { slots }) {
+
+return () => {
+const { layer } = props;
+
+const breakdown = layer.registerSplit ?? layer.vectorBreakdown;
+const breakdownTitle = layer.registerSplit ? '語域分布' : '真正的接觸／金流媒介';
+return (
+    <section class="mb-14">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <SectionHead id={`layer-${layer.id}`}>第 {CN[layer.order]} 層 · {LAYER_TAG[layer.id]}</SectionHead>
         <Badge tone={STRENGTH_TONE[layer.id]}>{layer.strength}</Badge>
       </div>
-      <p className="font-display text-token-lg leading-snug text-ink">{layer.claim}</p>
-      <p className="mt-2 mb-6 max-w-3xl text-token-sm leading-relaxed text-ink-faint">{layer.strengthNote}</p>
+      <p class="font-display text-token-lg leading-snug text-ink">{layer.claim}</p>
+      <p class="mt-2 mb-6 max-w-3xl text-token-sm leading-relaxed text-ink-faint">{layer.strengthNote}</p>
 
       {layer.metrics ? (
-        <div className="space-y-4">
+        <div class="space-y-4">
           {layer.metrics.map((m) => (
             <MetricBar key={m.label} label={m.label} pct={m.pct} count={m.count} total={m.total} note={m.note} />
           ))}
@@ -120,10 +180,10 @@ function LayerSection({ layer }) {
       ) : null}
 
       {layer.evidence ? (
-        <ul className="space-y-2.5">
+        <ul class="space-y-2.5">
           {layer.evidence.map((line) => (
-            <li key={line} className="grid grid-cols-[14px_1fr] gap-2 text-token-sm leading-relaxed text-ink-muted">
-              <span className="mt-2 h-1.5 w-1.5 rounded-full bg-accent" />
+            <li key={line} class="grid grid-cols-[14px_1fr] gap-2 text-token-sm leading-relaxed text-ink-muted">
+              <span class="mt-2 h-1.5 w-1.5 rounded-full bg-accent" />
               <span>{line}</span>
             </li>
           ))}
@@ -137,7 +197,7 @@ function LayerSection({ layer }) {
         </>
       ) : null}
 
-      {layer.keyPoint ? <div className="mt-6"><KeyPoint>{layer.keyPoint}</KeyPoint></div> : null}
+      {layer.keyPoint ? <div class="mt-6"><KeyPoint>{layer.keyPoint}</KeyPoint></div> : null}
 
       {layer.examples ? (
         <>
@@ -148,22 +208,28 @@ function LayerSection({ layer }) {
         </>
       ) : null}
 
-      <p className="mt-6 border-t border-dashed border-line pt-3 text-token-xs leading-relaxed text-ink-faint">
-        <span className="font-semibold text-ink-muted">本層界線：</span>{layer.weakness}
+      <p class="mt-6 border-t border-dashed border-line pt-3 text-token-xs leading-relaxed text-ink-faint">
+        <span class="font-semibold text-ink-muted">本層界線：</span>{layer.weakness}
       </p>
     </section>
   );
+};
 }
+});
 
-export default function XiaohongshuRisk() {
-  const [scale, setScale] = useFontScale();
-  const [{ tab }, setTabs] = useTabParams({ tab: 'question' });
-
-  useEffect(() => {
+const XiaohongshuRisk = defineComponent({
+name: 'XiaohongshuRisk',
+setup(props, { slots }) {
+const { scale: scaleState, setScale } = useFontScale();
+const { values: tabState, setValues: setTabs } = useTabParams({ tab: 'question' });
+onMounted(() => {
     document.title = '小紅書資料集查核';
-  }, []);
+  });
+return () => {
 
-  return (
+const scale = scaleState.value;
+const { tab } = tabState.value;
+return (
     <DashboardLayout
       scale={scale}
       headerRight={
@@ -191,46 +257,46 @@ export default function XiaohongshuRisk() {
     >
       {tab === 'question' && (
         <>
-          <dl className="mb-10 flex flex-wrap gap-x-10 gap-y-4 border-y border-line-soft py-4">
+          <dl class="mb-10 flex flex-wrap gap-x-10 gap-y-4 border-y border-line-soft py-4">
             <div>
-              <dt className="text-token-xs text-ink-faint">關鍵字命中案例 · keyWord=小紅書</dt>
-              <dd className="font-display text-token-2xl tabular-nums text-ink">{corpus.caseRecords}</dd>
+              <dt class="text-token-xs text-ink-faint">關鍵字命中案例 · keyWord=小紅書</dt>
+              <dd class="font-display text-token-2xl tabular-nums text-ink">{corpus.caseRecords}</dd>
             </div>
             <div>
-              <dt className="text-token-xs text-ink-faint">案情中位字數 · 最短 {corpus.contentLength.min}／最長 {corpus.contentLength.max}</dt>
-              <dd className="font-display text-token-2xl tabular-nums text-ink">{corpus.contentLength.median}</dd>
+              <dt class="text-token-xs text-ink-faint">案情中位字數 · 最短 {corpus.contentLength.min}／最長 {corpus.contentLength.max}</dt>
+              <dd class="font-display text-token-2xl tabular-nums text-ink">{corpus.contentLength.median}</dd>
             </div>
             <div>
-              <dt className="text-token-xs text-ink-faint">保存儀錶板頁 · 原始 HTML</dt>
-              <dd className="font-display text-token-2xl tabular-nums text-ink">{corpus.savedDashboardPages}</dd>
+              <dt class="text-token-xs text-ink-faint">保存儀錶板頁 · 原始 HTML</dt>
+              <dd class="font-display text-token-2xl tabular-nums text-ink">{corpus.savedDashboardPages}</dd>
             </div>
           </dl>
 
-          <section className="mb-10">
+          <section class="mb-10">
             <SectionHead id="q-thesis">這個敘事站得住嗎</SectionHead>
-            <p className="mt-3 max-w-3xl text-token-base leading-relaxed text-ink-muted">
+            <p class="mt-3 max-w-3xl text-token-base leading-relaxed text-ink-muted">
               {source.question}關鍵字搜尋的範圍是 {corpus.keywordSearchScope}。也就是說，「{corpus.caseRecords} 件小紅書詐騙」是對案情自由文字做子字串比對的結果，資料庫裡並沒有一個「平台＝小紅書」的欄位。
             </p>
           </section>
 
-          <section className="mb-10">
+          <section class="mb-10">
             <SectionHead id="q-structure">資料庫結構上沒有「平台」這個維度</SectionHead>
-            <div className="mt-4 grid gap-6 md:grid-cols-2">
+            <div class="mt-4 grid gap-6 md:grid-cols-2">
               <div>
-                <p className="mb-2 text-token-sm font-semibold text-ink">每筆有的欄位</p>
-                <div className="mb-5 flex flex-wrap gap-2">
+                <p class="mb-2 text-token-sm font-semibold text-ink">每筆有的欄位</p>
+                <div class="mb-5 flex flex-wrap gap-2">
                   {structure.perRecordFields.map((f) => (
                     <Badge key={f} tone="neutral">{f}</Badge>
                   ))}
                 </div>
-                <p className="mb-2 text-token-sm font-semibold text-ink">缺的欄位</p>
-                <div className="flex flex-wrap gap-2">
+                <p class="mb-2 text-token-sm font-semibold text-ink">缺的欄位</p>
+                <div class="flex flex-wrap gap-2">
                   {structure.missingFields.map((f) => (
                     <Badge key={f} tone="warning">{f}</Badge>
                   ))}
                 </div>
               </div>
-              <p className="border-l-2 border-line pl-4 text-token-sm leading-relaxed text-ink-muted">
+              <p class="border-l-2 border-line pl-4 text-token-sm leading-relaxed text-ink-muted">
                 {structure.note}
               </p>
             </div>
@@ -238,7 +304,7 @@ export default function XiaohongshuRisk() {
 
           <section>
             <SectionHead id="q-scope">材料範圍</SectionHead>
-            <p className="mt-3 max-w-3xl text-token-sm leading-relaxed text-ink-muted">
+            <p class="mt-3 max-w-3xl text-token-sm leading-relaxed text-ink-muted">
               後端是 {source.backend}；本頁分析以 {corpus.caseRecords} 筆關鍵字命中案例為主，另留存 {corpus.savedDashboardPages} 份儀錶板頁與 {corpus.eliteracyFiles} 份數位素養素材作脈絡對照。{source.publicBoundary}
             </p>
           </section>
@@ -248,17 +314,17 @@ export default function XiaohongshuRisk() {
       {tab === 'context' && (
         <section>
           <SectionHead id="timeline">{context.title}</SectionHead>
-          <p className="mt-3 mb-8 max-w-3xl text-token-base leading-relaxed text-ink-muted">{context.summary}</p>
-          <ol className="relative space-y-6 border-l border-line pl-6">
+          <p class="mt-3 mb-8 max-w-3xl text-token-base leading-relaxed text-ink-muted">{context.summary}</p>
+          <ol class="relative space-y-6 border-l border-line pl-6">
             {context.timeline.map((item) => (
-              <li key={item.date} className="relative">
-                <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-accent bg-paper" />
-                <div className="text-token-sm font-semibold tabular-nums text-ink">{item.date}</div>
-                <p className="mt-1 max-w-3xl text-token-base leading-relaxed text-ink-muted">{item.event}</p>
+              <li key={item.date} class="relative">
+                <span class="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-accent bg-paper" />
+                <div class="text-token-sm font-semibold tabular-nums text-ink">{item.date}</div>
+                <p class="mt-1 max-w-3xl text-token-base leading-relaxed text-ink-muted">{item.event}</p>
               </li>
             ))}
           </ol>
-          <div className="mt-8">
+          <div class="mt-8">
             <KeyPoint>{context.note}</KeyPoint>
           </div>
         </section>
@@ -273,35 +339,35 @@ export default function XiaohongshuRisk() {
       )}
 
       {tab === 'crosscheck' && (
-        <section className="mb-8">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <section class="mb-8">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <SectionHead id="crosscheck">{crossCheck.title}</SectionHead>
             <Badge tone="success">{crossCheck.strength}</Badge>
           </div>
-          <p className="font-display text-token-lg leading-snug text-ink">{crossCheck.claim}</p>
-          <p className="mt-2 max-w-3xl text-token-xs leading-relaxed text-ink-faint">
+          <p class="font-display text-token-lg leading-snug text-ink">{crossCheck.claim}</p>
+          <p class="mt-2 max-w-3xl text-token-xs leading-relaxed text-ink-faint">
             {crossCheck.source}。{crossCheck.method}
           </p>
 
-          <div className="mt-6 flex items-baseline gap-3 border-y border-line-soft py-4">
-            <span className="font-display text-token-3xl tabular-nums text-ink">{crossCheck.total}</span>
-            <span className="max-w-2xl text-token-sm leading-relaxed text-ink-muted">筆有案號、可調閱全文的刑事判決。{crossCheck.totalNote}</span>
+          <div class="mt-6 flex items-baseline gap-3 border-y border-line-soft py-4">
+            <span class="font-display text-token-3xl tabular-nums text-ink">{crossCheck.total}</span>
+            <span class="max-w-2xl text-token-sm leading-relaxed text-ink-muted">筆有案號、可調閱全文的刑事判決。{crossCheck.totalNote}</span>
           </div>
 
           <SubHead id="cc-cause">案由分布</SubHead>
           <BreakdownBars rows={crossCheck.causeBreakdown.map((c) => ({ label: c.label, pct: c.count }))} />
-          <p className="mt-2 text-token-xs leading-relaxed text-ink-faint">{crossCheck.causeNote}</p>
+          <p class="mt-2 text-token-xs leading-relaxed text-ink-faint">{crossCheck.causeNote}</p>
 
           <SubHead id="cc-sample">抽樣查證（8 則·跨 8 法院）</SubHead>
-          <p className="mb-4 max-w-3xl text-token-sm leading-relaxed text-ink-muted">{crossCheck.sampleFinding}</p>
-          <ul className="space-y-2">
+          <p class="mb-4 max-w-3xl text-token-sm leading-relaxed text-ink-muted">{crossCheck.sampleFinding}</p>
+          <ul class="space-y-2">
             {crossCheck.samples.map((s) => (
-              <li key={s.caseNo} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft py-2">
-                <span className="text-token-sm text-ink">{s.court}</span>
-                <span className="font-accent text-token-xs text-ink-muted">{s.caseNo}</span>
+              <li key={s.caseNo} class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft py-2">
+                <span class="text-token-sm text-ink">{s.court}</span>
+                <span class="font-accent text-token-xs text-ink-muted">{s.caseNo}</span>
                 <Badge tone="neutral">{s.cause}</Badge>
-                <span className="ml-auto flex items-center gap-2 text-token-xs text-ink-faint">
-                  <span className="tabular-nums">小紅書 ×{s.xhs}</span>
+                <span class="ml-auto flex items-center gap-2 text-token-xs text-ink-faint">
+                  <span class="tabular-nums">小紅書 ×{s.xhs}</span>
                   {s.offPlatform ? <Badge tone="warning">站外媒介</Badge> : null}
                 </span>
               </li>
@@ -309,21 +375,21 @@ export default function XiaohongshuRisk() {
           </ul>
 
           <SubHead id="cc-compare">並排對照</SubHead>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-left">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[36rem] border-collapse text-left">
               <thead>
-                <tr className="border-b border-line text-token-xs text-ink-faint">
-                  <th className="py-2 pr-4 font-medium" />
-                  <th className="py-2 pr-4 font-semibold text-ink">裁判書系統（可查證）</th>
-                  <th className="py-2 font-semibold text-ink">165 儀錶板（去識別化）</th>
+                <tr class="border-b border-line text-token-xs text-ink-faint">
+                  <th class="py-2 pr-4 font-medium" />
+                  <th class="py-2 pr-4 font-semibold text-ink">裁判書系統（可查證）</th>
+                  <th class="py-2 font-semibold text-ink">165 儀錶板（去識別化）</th>
                 </tr>
               </thead>
               <tbody>
                 {crossCheck.compare.map((row) => (
-                  <tr key={row.field} className="border-b border-line-soft align-top">
-                    <td className="py-3 pr-4 text-token-xs font-semibold text-ink-muted">{row.field}</td>
-                    <td className="py-3 pr-4 text-token-sm leading-relaxed text-ink">{row.judgment}</td>
-                    <td className="py-3 text-token-sm leading-relaxed text-ink-muted">{row.dashboard}</td>
+                  <tr key={row.field} class="border-b border-line-soft align-top">
+                    <td class="py-3 pr-4 text-token-xs font-semibold text-ink-muted">{row.field}</td>
+                    <td class="py-3 pr-4 text-token-sm leading-relaxed text-ink">{row.judgment}</td>
+                    <td class="py-3 text-token-sm leading-relaxed text-ink-muted">{row.dashboard}</td>
                   </tr>
                 ))}
               </tbody>
@@ -331,81 +397,81 @@ export default function XiaohongshuRisk() {
           </div>
 
           <SubHead id="cc-synthesis">這說明了什麼</SubHead>
-          <ul className="space-y-2.5">
+          <ul class="space-y-2.5">
             {crossCheck.synthesis.map((line) => (
-              <li key={line} className="grid grid-cols-[14px_1fr] gap-2 text-token-base leading-relaxed text-ink">
-                <span className="mt-2.5 h-1.5 w-1.5 rounded-full bg-accent" />
+              <li key={line} class="grid grid-cols-[14px_1fr] gap-2 text-token-base leading-relaxed text-ink">
+                <span class="mt-2.5 h-1.5 w-1.5 rounded-full bg-accent" />
                 <span>{line}</span>
               </li>
             ))}
           </ul>
 
-          <p className="mt-6 border-t border-dashed border-line pt-3 text-token-xs leading-relaxed text-ink-faint">
-            <span className="font-semibold text-ink-muted">界線：</span>{crossCheck.caveat}
+          <p class="mt-6 border-t border-dashed border-line pt-3 text-token-xs leading-relaxed text-ink-faint">
+            <span class="font-semibold text-ink-muted">界線：</span>{crossCheck.caveat}
           </p>
         </section>
       )}
 
       {tab === 'limits' && (
         <>
-          <section className="mb-12">
+          <section class="mb-12">
             <SectionHead id="confirm">要坐實第三層，還需要什麼</SectionHead>
-            <p className="mt-3 mb-4 max-w-3xl text-token-sm leading-relaxed text-ink-faint">
+            <p class="mt-3 mb-4 max-w-3xl text-token-sm leading-relaxed text-ink-faint">
               第三層是「高度可疑」而非鐵證；資料本身到不了「動機」。以下佐證若能取得，才能把它從可疑推向坐實。
             </p>
-            <ol className="space-y-3">
+            <ol class="space-y-3">
               {layers.find((l) => l.id === 'official-construction').whatWouldConfirm.map((item, i) => (
-                <li key={item} className="grid grid-cols-[24px_1fr] gap-2 border-t border-line-soft pt-3 text-token-sm leading-relaxed text-ink-muted">
-                  <span className="font-semibold tabular-nums text-accent">{i + 1}</span>
+                <li key={item} class="grid grid-cols-[24px_1fr] gap-2 border-t border-line-soft pt-3 text-token-sm leading-relaxed text-ink-muted">
+                  <span class="font-semibold tabular-nums text-accent">{i + 1}</span>
                   <span>{item}</span>
                 </li>
               ))}
             </ol>
           </section>
 
-          <section className="mb-12">
+          <section class="mb-12">
             <SectionHead id="method">偵測方法可複現</SectionHead>
-            <ul className="mt-4 space-y-4">
+            <ul class="mt-4 space-y-4">
               {layers.filter((l) => l.methodNote).map((l) => (
-                <li key={l.id} className="border-t border-line-soft pt-3">
-                  <p className="text-token-sm font-semibold text-ink">第 {CN[l.order]} 層</p>
-                  <p className="mt-1 max-w-3xl text-token-sm leading-relaxed text-ink-muted">{l.methodNote}</p>
+                <li key={l.id} class="border-t border-line-soft pt-3">
+                  <p class="text-token-sm font-semibold text-ink">第 {CN[l.order]} 層</p>
+                  <p class="mt-1 max-w-3xl text-token-sm leading-relaxed text-ink-muted">{l.methodNote}</p>
                 </li>
               ))}
             </ul>
           </section>
 
-          <section className="mb-12">
+          <section class="mb-12">
             <SectionHead id="eliteracy">數位素養脈絡</SectionHead>
-            <p className="mt-3 max-w-3xl text-token-sm leading-relaxed text-ink-muted">
+            <p class="mt-3 max-w-3xl text-token-sm leading-relaxed text-ink-muted">
               另留存 {eliteracyContext.sourceClass} {eliteracyContext.files} 份素材。{eliteracyContext.note}
             </p>
           </section>
 
-          <section className="mb-12 border-l-4 pl-5" style={{ borderColor: 'var(--c-pop)' }}>
-            <h2 id="closing" className="font-display text-token-xl leading-tight text-ink">{closing.title}</h2>
-            <div className="mt-3 max-w-3xl space-y-4">
+          <section class="mb-12 border-l-4 pl-5" style={{ borderColor: 'var(--c-pop)' }}>
+            <h2 id="closing" class="font-display text-token-xl leading-tight text-ink">{closing.title}</h2>
+            <div class="mt-3 max-w-3xl space-y-4">
               {closing.paragraphs.map((p, i) => (
-                <p key={i} className="text-token-base leading-relaxed text-ink">{p}</p>
+                <p key={i} class="text-token-base leading-relaxed text-ink">{p}</p>
               ))}
             </div>
           </section>
 
           <section>
             <SectionHead id="sources">來源</SectionHead>
-            <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            <ul class="mt-4 grid gap-2.5 sm:grid-cols-2">
               {sources.map((s) => (
                 <li key={s.url}>
                   <a
                     href={s.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-start gap-1.5 text-token-sm leading-relaxed text-ink-muted transition-colors duration-fast hover:text-accent"
+                    class="group inline-flex items-start gap-1.5 text-token-sm leading-relaxed text-ink-muted transition-colors duration-fast hover:text-accent"
                   >
-                    <ExternalLink className="mt-1 shrink-0 text-ink-faint group-hover:text-accent" size={13} />
+                    <ExternalLink class="mt-1 shrink-0 text-ink-faint group-hover:text-accent" size={13} />
                     <span>
-                      <span className="font-semibold text-ink group-hover:text-accent">{s.label}</span>
-                      <span className="ml-1 text-ink-faint">· {s.publisher}</span>
+                      <span class="font-semibold text-ink group-hover:text-accent">{s.label}</span>
+                      <span class="ml-1 text-ink-faint">· {s.publisher}</span>
                     </span>
                   </a>
                 </li>
@@ -416,4 +482,7 @@ export default function XiaohongshuRisk() {
       )}
     </DashboardLayout>
   );
+};
 }
+});
+export default XiaohongshuRisk;

@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {defineComponent,onScopeDispose} from 'vue';
+import {RouterLink as Link,useRoute,useRouter} from 'vue-router';
 import { HOME, INDEX, resolveBack } from '../backNav';
 
 // 拆站之後單擊的落點在另一個 origin（apex 的門面），react-router 的 Link 只認站內路徑，
@@ -69,20 +69,15 @@ const FLOATING_ARROW = 'inline-block rounded-token-md px-1 text-token-xs '
  */
 const DOUBLE_MS = 260;
 
-export default function BackLink({ back, floating = false }) {
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const link = resolveBack(back, pathname);
+export default defineComponent({props:['back','floating'],setup(props){const route=useRoute(),router=useRouter();let timer;onScopeDispose(()=>clearTimeout(timer));return()=>{
+  const link = resolveBack(props.back, route.path);
   if (!link) return null;
 
   const label = link.label || '';
   // 雙擊只掛在「回門面」那支箭頭上；主題站內頁的箭頭（「← 簡報」）一下就走。
   // 已經站在清單上時也不掛，那是連到自己。
-  const doubleClickable = link.href === HOME.href && INDEX.href !== link.href && INDEX.href !== pathname;
-  const go = (href) => (isExternal(href) ? window.location.assign(href) : navigate(href));
+  const doubleClickable = link.href === HOME.href && INDEX.href !== link.href && INDEX.href !== route.path;
+  const go = (href) => (isExternal(href) ? window.location.assign(href) : router.push(href));
   /*
    * **不掛 `title`。** 瀏覽器那個原生提示框是系統畫的，跟這個站的字體與顏色沒有任何關係，
    * 停在箭頭上一秒就跳出來一塊灰框（使用者 2026-07-28：「這個 hover 框框也太醜了」）。
@@ -99,24 +94,25 @@ export default function BackLink({ back, floating = false }) {
     if (e.detail === 0) return;
     e.preventDefault();
     if (e.detail >= 2) {
-      clearTimeout(timer.current);
+      clearTimeout(timer);
       go(INDEX.href);
       return;
     }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => go(link.href), DOUBLE_MS);
+    clearTimeout(timer);
+    timer = setTimeout(() => go(link.href), DOUBLE_MS);
   };
 
-  const className = `${HIDDEN} ${floating ? FLOATING_ARROW : ARROW}`;
+  const className = `${HIDDEN} ${props.floating ? FLOATING_ARROW : ARROW}`;
   const text = label ? `← ${label}` : '←';
 
   return (
-    <span className={floating ? FLOATING_ZONE : ZONE}>
+    <span class={props.floating ? FLOATING_ZONE : ZONE}>
       {isExternal(link.href) ? (
-        <a href={link.href} aria-label={link.title || label_} onClick={onClick} className={className}>{text}</a>
+        <a href={link.href} aria-label={link.title || label_} onClick={onClick} class={className}>{text}</a>
       ) : (
-        <Link to={link.href} aria-label={link.title || label_} onClick={onClick} className={className}>{text}</Link>
+        <Link to={link.href} aria-label={link.title || label_} onClick={onClick} class={className}>{text}</Link>
       )}
     </span>
   );
-}
+
+};}});

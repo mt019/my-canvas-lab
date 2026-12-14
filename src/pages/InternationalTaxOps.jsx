@@ -1,8 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Background, Controls, ReactFlow, useNodesState, useEdgesState } from '@xyflow/react';
+import { defineComponent, onMounted, ref, computed, watch } from 'vue';
+import { RouterLink as Link } from 'vue-router';
+import { VueFlow } from '@vue-flow/core';
+import { Background } from '@vue-flow/background';
+import { Controls } from '@vue-flow/controls';
 import dagre from '@dagrejs/dagre';
-import '@xyflow/react/dist/style.css';
+import '@vue-flow/core/dist/style.css';
+import '@vue-flow/core/dist/theme-default.css';
+import '@vue-flow/controls/dist/style.css';
 import {
   Activity,  ArrowUpRight,
   BookMarked,
@@ -18,7 +22,7 @@ import {
   Library,
   Scale,
   ShieldCheck,
-  } from 'lucide-react';
+  } from 'lucide-vue-next';
 import sources from '../data/intlTaxOps/sources.json';
 import topics from '../data/intlTaxOps/topics.json';
 import schema from '../data/intlTaxOps/data_classification_schema.json';
@@ -196,114 +200,27 @@ function verificationLabel(value, lang) {
   return labels[value]?.[lang] ?? value;
 }
 
-export default function InternationalTaxOps() {
-  useEffect(() => {
+const InternationalTaxOps = defineComponent({
+name: 'InternationalTaxOps',
+setup(props, { slots }) {
+onMounted(() => {
     document.title = '國際稅法前沿 · Canvas Lab';
-  }, []);
-
-  const [lang, setLang] = useState('zh');
-  const [mainTab, setMainTab] = useState('research');
-  const [layer, setLayer] = useState('all');
-  const [wikiCategory, setWikiCategory] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  // Accordion cards default fully expanded, consistent with the rest of
-  // Canvas Lab (see feedback_accordion_default), rather than a single-select
-  // model that forces a separate detail panel far from the card you clicked.
-  const [expandedTopics, setExpandedTopics] = useState(() => new Set(topics.map((topic) => topic.id)));
-  const [expandedSections, setExpandedSections] = useState(() => new Set(
+  });
+const langState = ref('zh');
+const setLang = (value) => { langState.value = value; };
+const mainTabState = ref('research');
+const setMainTab = (value) => { mainTabState.value = value; };
+const layerState = ref('all');
+const setLayer = (value) => { layerState.value = value; };
+const wikiCategoryState = ref('all');
+const setWikiCategory = (value) => { wikiCategoryState.value = value; };
+const searchTermState = ref('');
+const setSearchTerm = (value) => { searchTermState.value = value; };
+const expandedTopicsState = ref(new Set(topics.map((topic) => topic.id)));
+const expandedSectionsState = ref(new Set(
     researchAnalyses.flatMap((paper) => paper.sections.map((section) => `${paper.id}:${section.id}`)),
   ));
-  const t = ui[lang];
-
-  const layers = schema.axes.epistemicLayer;
-  const query = searchTerm.trim().toLowerCase();
-  const filteredTopics = useMemo(() => {
-    return topics.filter((topic) => {
-      const byLayer = layer === 'all' || topic.epistemicLayer.includes(layer);
-      if (!byLayer) return false;
-      if (!query) return true;
-      return [
-        topic.title.zh,
-        topic.title.en,
-        topic.summary.zh,
-        topic.summary.en,
-        ...topic.topicDomain,
-        ...topic.riskFlags,
-      ].join(' ').toLowerCase().includes(query);
-    });
-  }, [layer, query]);
-
-  const filteredSources = useMemo(() => {
-    if (!query) return sources;
-    return sources.filter((source) => [
-      source.title.zh,
-      source.title.en,
-      source.institution,
-      source.authorityTier,
-      ...source.topicDomain,
-    ].join(' ').toLowerCase().includes(query));
-  }, [query]);
-
-  const filteredDigest = useMemo(() => {
-    const sorted = [...digest].sort((a, b) => (a.date < b.date ? 1 : -1));
-    if (!query) return sorted;
-    return sorted.filter((item) => [
-      item.headline.zh,
-      item.headline.en,
-      item.analysis.zh,
-      item.analysis.en,
-      item.sourceId,
-      ...(item.relatedTopicIds ?? []),
-    ].join(' ').toLowerCase().includes(query));
-  }, [query]);
-
-  const glossaryGroups = useMemo(() => {
-    const filtered = glossary.filter((entry) => {
-      if (wikiCategory !== 'all' && entry.category !== wikiCategory) return false;
-      if (!query) return true;
-      return [
-        entry.term.zh,
-        entry.term.en,
-        entry.definition.zh,
-        entry.definition.en,
-        entry.whyItMatters?.zh ?? '',
-        entry.whyItMatters?.en ?? '',
-      ].join(' ').toLowerCase().includes(query);
-    });
-    // Group under subcategory headings, preserving the array's order
-    // (which mirrors docs/13_GLOSSARY_PLAN.md in the data repo).
-    const groups = [];
-    const byId = new Map();
-    for (const entry of filtered) {
-      const key = entry.subcategory.id;
-      if (!byId.has(key)) {
-        const group = { id: key, label: entry.subcategory, entries: [] };
-        byId.set(key, group);
-        groups.push(group);
-      }
-      byId.get(key).entries.push(entry);
-    }
-    return groups;
-  }, [wikiCategory, query]);
-
-  const toggleTopic = (id) => {
-    setExpandedTopics((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleSection = (key) => {
-    setExpandedSections((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    });
-  };
-
-  // Only source -> topic edges reflect a recorded research relationship.
-  const { graphNodes: layoutNodes, graphEdges: layoutEdges } = useMemo(() => {
+const graphLayout = computed(() => {
     const NODE_WIDTH = { source: 210, topic: 245 };
     const NODE_HEIGHT = 68;
 
@@ -333,8 +250,8 @@ export default function InternationalTaxOps() {
         id: source.id,
         type: 'default',
         position: { x: x - NODE_WIDTH.source / 2, y: y - NODE_HEIGHT / 2 },
-        data: { label: `${source.institution} · ${source.title[lang]}` },
-        className: 'sourceNode',
+        data: { label: `${source.institution} · ${source.title[langState.value]}` },
+        class: 'sourceNode',
       };
     });
 
@@ -344,8 +261,8 @@ export default function InternationalTaxOps() {
         id: topic.id,
         type: 'default',
         position: { x: x - NODE_WIDTH.topic / 2, y: y - NODE_HEIGHT / 2 },
-        data: { label: topic.title[lang] },
-        className: 'topicNode',
+        data: { label: topic.title[langState.value] },
+        class: 'topicNode',
       };
     });
 
@@ -353,48 +270,124 @@ export default function InternationalTaxOps() {
       graphNodes: [...sourceNodes, ...topicNodes],
       graphEdges: sourceEdges,
     };
-  }, [lang]);
+  });
+const nodes = ref(graphLayout.value.graphNodes);
+const edges = ref(graphLayout.value.graphEdges);
+watch(graphLayout, (layout) => { nodes.value = layout.graphNodes; edges.value = layout.graphEdges; });
+return () => {
 
-  // ReactFlow's `nodes`/`edges` props are controlled — without local state
-  // synced via onNodesChange/onEdgesChange, dragging has nowhere to persist
-  // to and silently resets on every render. useNodesState/useEdgesState own
-  // that local state; the effects below re-sync from the dagre layout only
-  // when the underlying data actually changes (language), not on every
-  // render, so a drag isn't immediately undone by React Flow itself.
-  const [nodes, setNodes, onNodesChange] = useNodesState(layoutNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(layoutEdges);
-  useEffect(() => { setNodes(layoutNodes); }, [layoutNodes, setNodes]);
-  useEffect(() => { setEdges(layoutEdges); }, [layoutEdges, setEdges]);
-
-  return (
-    <main className={styles.workspace}>
-      <aside className={styles.sidebar}>
+const lang = langState.value;
+const mainTab = mainTabState.value;
+const layer = layerState.value;
+const wikiCategory = wikiCategoryState.value;
+const searchTerm = searchTermState.value;
+const expandedTopics = expandedTopicsState.value;
+const expandedSections = expandedSectionsState.value;
+const t = ui[lang];
+const layers = schema.axes.epistemicLayer;
+const query = searchTerm.trim().toLowerCase();
+const filteredTopics = (() => {
+    return topics.filter((topic) => {
+      const byLayer = layer === 'all' || topic.epistemicLayer.includes(layer);
+      if (!byLayer) return false;
+      if (!query) return true;
+      return [
+        topic.title.zh,
+        topic.title.en,
+        topic.summary.zh,
+        topic.summary.en,
+        ...topic.topicDomain,
+        ...topic.riskFlags,
+      ].join(' ').toLowerCase().includes(query);
+    });
+  })();
+const filteredSources = (() => {
+    if (!query) return sources;
+    return sources.filter((source) => [
+      source.title.zh,
+      source.title.en,
+      source.institution,
+      source.authorityTier,
+      ...source.topicDomain,
+    ].join(' ').toLowerCase().includes(query));
+  })();
+const filteredDigest = (() => {
+    const sorted = [...digest].sort((a, b) => (a.date < b.date ? 1 : -1));
+    if (!query) return sorted;
+    return sorted.filter((item) => [
+      item.headline.zh,
+      item.headline.en,
+      item.analysis.zh,
+      item.analysis.en,
+      item.sourceId,
+      ...(item.relatedTopicIds ?? []),
+    ].join(' ').toLowerCase().includes(query));
+  })();
+const glossaryGroups = (() => {
+    const filtered = glossary.filter((entry) => {
+      if (wikiCategory !== 'all' && entry.category !== wikiCategory) return false;
+      if (!query) return true;
+      return [
+        entry.term.zh,
+        entry.term.en,
+        entry.definition.zh,
+        entry.definition.en,
+        entry.whyItMatters?.zh ?? '',
+        entry.whyItMatters?.en ?? '',
+      ].join(' ').toLowerCase().includes(query);
+    });
+    // Group under subcategory headings, preserving the array's order
+    // (which mirrors docs/13_GLOSSARY_PLAN.md in the data repo).
+    const groups = [];
+    const byId = new Map();
+    for (const entry of filtered) {
+      const key = entry.subcategory.id;
+      if (!byId.has(key)) {
+        const group = { id: key, label: entry.subcategory, entries: [] };
+        byId.set(key, group);
+        groups.push(group);
+      }
+      byId.get(key).entries.push(entry);
+    }
+    return groups;
+  })();
+const toggleTopic = (id) => {
+    if (expandedTopicsState.value.has(id)) expandedTopicsState.value.delete(id);
+    else expandedTopicsState.value.add(id);
+  };
+const toggleSection = (key) => {
+    if (expandedSectionsState.value.has(key)) expandedSectionsState.value.delete(key);
+    else expandedSectionsState.value.add(key);
+  };
+return (
+    <main class={styles.workspace}>
+      <aside class={styles.sidebar}>
         <BackLink />
-        <div className={styles.sidebarBrand}>
-          <div className={styles.brandMark}><Globe2 size={20} /></div>
+        <div class={styles.sidebarBrand}>
+          <div class={styles.brandMark}><Globe2 size={20} /></div>
           <div>
             <strong>Tax Desk</strong>
             <span>Intl Tax</span>
           </div>
         </div>
 
-        <label className={styles.quickSearch}>
+        <label class={styles.quickSearch}>
           <Filter size={14} />
           <input
             value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
+            onInput={(event) => setSearchTerm(event.target.value)}
             placeholder={lang === 'zh' ? '搜尋來源、命題、學者' : 'Search sources, claims, actors'}
           />
         </label>
 
-        <div className={styles.sideSection}>
-          <div className={styles.filterHeader}>
+        <div class={styles.sideSection}>
+          <div class={styles.filterHeader}>
             <Filter size={13} />
             <p>{t.lens}</p>
           </div>
-          <p className={styles.filterDesc}>{t.desc}</p>
+          <p class={styles.filterDesc}>{t.desc}</p>
           <button
-            className={layer === 'all' ? `${styles.sideFilter} ${styles.active}` : styles.sideFilter}
+            class={layer === 'all' ? `${styles.sideFilter} ${styles.active}` : styles.sideFilter}
             onClick={() => { setLayer('all'); setMainTab('matrix'); }}
           >
             <span />
@@ -403,7 +396,7 @@ export default function InternationalTaxOps() {
           {layers.map((item) => (
             <button
               key={item.id}
-              className={layer === item.id ? `${styles.sideFilter} ${styles.active}` : styles.sideFilter}
+              class={layer === item.id ? `${styles.sideFilter} ${styles.active}` : styles.sideFilter}
               onClick={() => { setLayer(item.id); setMainTab('matrix'); }}
             >
               <span />
@@ -412,34 +405,34 @@ export default function InternationalTaxOps() {
           ))}
         </div>
 
-        <button className={`${styles.langButton} ${styles.sideLang}`} onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
+        <button class={`${styles.langButton} ${styles.sideLang}`} onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
           <Languages size={16} />
           {t.lang}
         </button>
       </aside>
 
-      <section className={styles.shell}>
-        <header className={styles.topbar}>
-          <div className={styles.brand}>
+      <section class={styles.shell}>
+        <header class={styles.topbar}>
+          <div class={styles.brand}>
             <div>
-              <SiteHomeEyebrow as="p" className={styles.eyebrow} linkClassName="hover:text-[var(--c-accent)]">
+              <SiteHomeEyebrow as="p" class={styles.eyebrow} linkClassName="hover:text-[var(--c-accent)]">
                 International Tax Intelligence Workspace
               </SiteHomeEyebrow>
               <h1>{t.app}</h1>
               <p>{t.subtitle}</p>
             </div>
           </div>
-          <div className={styles.topActions}>
-            <span className={styles.headerMeta}>{thematicAnalyses.length} {t.research} · {topics.length} {t.topics} · {digest.length} {t.digest}</span>
+          <div class={styles.topActions}>
+            <span class={styles.headerMeta}>{thematicAnalyses.length} {t.research} · {topics.length} {t.topics} · {digest.length} {t.digest}</span>
             <Pill icon={BookOpen} text={lang === 'zh' ? '持續研讀' : 'In active study'} />
           </div>
         </header>
 
-        <nav className={styles.mainTabBar}>
+        <nav class={styles.mainTabBar}>
           {MAIN_TABS.map(({ id, labelKey, Icon }) => (
             <button
               key={id}
-              className={mainTab === id ? `${styles.mainTabButton} ${styles.active}` : styles.mainTabButton}
+              class={mainTab === id ? `${styles.mainTabButton} ${styles.active}` : styles.mainTabButton}
               onClick={() => setMainTab(id)}
             >
               <Icon size={15} />
@@ -450,43 +443,43 @@ export default function InternationalTaxOps() {
 
         {mainTab === 'matrix' && (
           <>
-            <section className={styles.panel}>
-              <div className={styles.sectionHead}>
+            <section class={styles.panel}>
+              <div class={styles.sectionHead}>
                 <h2>{t.matrix}</h2>
                 <GitBranch size={18} />
               </div>
-              <div className={styles.topicList}>
+              <div class={styles.topicList}>
                 {filteredTopics.map((topic) => {
                   const isOpen = expandedTopics.has(topic.id);
                   return (
-                    <div key={topic.id} className={styles.topic}>
+                    <div key={topic.id} class={styles.topic}>
                       <button
                         type="button"
-                        className={styles.topicHeader}
+                        class={styles.topicHeader}
                         onClick={() => toggleTopic(topic.id)}
                         aria-expanded={isOpen}
                       >
-                        <div className={styles.topicTop}>
-                          <span className={`${styles.priority} ${styles[topic.priority] ?? ''}`}>{priorityLabel(topic.priority, lang)}</span>
+                        <div class={styles.topicTop}>
+                          <span class={`${styles.priority} ${styles[topic.priority] ?? ''}`}>{priorityLabel(topic.priority, lang)}</span>
                           <span>{labelFor('temporalStatus', topic.temporalStatus, lang)}</span>
                         </div>
-                        <h3>{topic.title[lang]}</h3>
+                        <h3>{topic.title[langState.value]}</h3>
                         <p>{topic.summary[lang]}</p>
-                        <div className={styles.tagRow}>
+                        <div class={styles.tagRow}>
                           {topic.epistemicLayer.slice(0, 3).map((id) => <span key={id}>{labelFor('epistemicLayer', id, lang)}</span>)}
                         </div>
-                        <ChevronDown size={16} className={isOpen ? `${styles.topicChevron} ${styles.open}` : styles.topicChevron} />
+                        <ChevronDown size={16} class={isOpen ? `${styles.topicChevron} ${styles.open}` : styles.topicChevron} />
                       </button>
                       {isOpen && (
-                        <div className={styles.topicDetail}>
+                        <div class={styles.topicDetail}>
                           <InfoLine label={t.authority} value={labelFor('authorityTier', topic.authorityTier, lang)} />
                           <InfoLine label={t.temporal} value={labelFor('temporalStatus', topic.temporalStatus, lang)} />
                           <h4>{t.nextActions}</h4>
-                          <ul className={styles.actionList}>
+                          <ul class={styles.actionList}>
                             {topic.nextActions[lang].map((item) => <li key={item}>{item}</li>)}
                           </ul>
                           <h4>{t.risk}</h4>
-                          <div className={`${styles.tagRow} ${styles.danger}`}>
+                          <div class={`${styles.tagRow} ${styles.danger}`}>
                             {topic.riskFlags.map((flag) => <span key={flag}>{riskLabel(flag, lang)}</span>)}
                           </div>
                         </div>
@@ -500,27 +493,27 @@ export default function InternationalTaxOps() {
         )}
 
         {mainTab === 'research' && (
-          <section className={styles.panel}>
-            <div className={styles.sectionHead}>
+          <section class={styles.panel}>
+            <div class={styles.sectionHead}>
               <div>
                 <h2>{t.research}</h2>
                 <p>{t.researchLead}</p>
               </div>
               <BookOpen size={18} />
             </div>
-            <div className={styles.analysisGrid}>
+            <div class={styles.analysisGrid}>
               {thematicAnalyses.map((analysis) => (
-                <article key={analysis.id} className={styles.analysisCard}>
+                <article key={analysis.id} class={styles.analysisCard}>
                   <h3>{analysis.title[lang]}</h3>
-                  <div className={styles.analysisBlock}>
+                  <div class={styles.analysisBlock}>
                     <span>{t.question}</span>
                     <p>{analysis.question[lang]}</p>
                   </div>
-                  <div className={styles.analysisBlock}>
+                  <div class={styles.analysisBlock}>
                     <span>{t.finding}</span>
                     <p>{analysis.finding[lang]}</p>
                   </div>
-                  <div className={`${styles.analysisBlock} ${styles.analysisMeaning}`}>
+                  <div class={`${styles.analysisBlock} ${styles.analysisMeaning}`}>
                     <span>{t.researchMeaning}</span>
                     <p>{analysis.researchMeaning[lang]}</p>
                   </div>
@@ -535,31 +528,31 @@ export default function InternationalTaxOps() {
         )}
 
         {mainTab === 'closeReading' && (
-          <section className={styles.panel}>
-            <div className={styles.sectionHead}>
+          <section class={styles.panel}>
+            <div class={styles.sectionHead}>
               <div>
                 <h2>{t.closeReading}</h2>
                 <p>{t.closeReadingLead}</p>
               </div>
               <BookMarked size={18} />
             </div>
-            <div className={styles.controversyList}>
+            <div class={styles.controversyList}>
               {researchAnalyses.map((paper) => (
-                <article key={paper.id} className={styles.paperCard}>
-                  <header className={styles.paperHead}>
+                <article key={paper.id} class={styles.paperCard}>
+                  <header class={styles.paperHead}>
                     <h3>{paper.citation.title}</h3>
-                    <p className={styles.paperTagline}>{paper.tagline[lang]}</p>
-                    <div className={styles.tagRow}>
+                    <p class={styles.paperTagline}>{paper.tagline[lang]}</p>
+                    <div class={styles.tagRow}>
                       <span>{paper.researchLineLabel[lang]}</span>
                       <span>{t.readAt}: {paper.readAt}</span>
                     </div>
                     {paper.relatedTopicIds?.length > 0 && (
-                      <div className={styles.controversyRelated}>
+                      <div class={styles.controversyRelated}>
                         <span>{t.relatedTopics}</span>
                         {paper.relatedTopicIds.map((id) => <span key={id}>{topicTitleById(id, lang)}</span>)}
                       </div>
                     )}
-                    <div className={styles.controversyCitation}>
+                    <div class={styles.controversyCitation}>
                       <span>{paper.citation.authors} — {paper.citation.venue[lang]}</span>
                       <a href={paper.citation.ssrnUrl} target="_blank" rel="noreferrer">SSRN<ArrowUpRight size={14} /></a>
                     </div>
@@ -569,23 +562,23 @@ export default function InternationalTaxOps() {
                       const key = `${paper.id}:${section.id}`;
                       const isOpen = expandedSections.has(key);
                       return (
-                        <div key={section.id} className={styles.paperSection}>
+                        <div key={section.id} class={styles.paperSection}>
                           <button
                             type="button"
-                            className={styles.paperSectionHeader}
+                            class={styles.paperSectionHeader}
                             onClick={() => toggleSection(key)}
                             aria-expanded={isOpen}
                           >
-                            <span className={styles.paperSectionTitle}>{section.heading[lang]}</span>
-                            <ChevronDown size={15} className={isOpen ? `${styles.topicChevron} ${styles.open}` : styles.topicChevron} />
+                            <span class={styles.paperSectionTitle}>{section.heading[lang]}</span>
+                            <ChevronDown size={15} class={isOpen ? `${styles.topicChevron} ${styles.open}` : styles.topicChevron} />
                           </button>
                           {isOpen && (
-                            <div className={styles.paperSectionBody}>
+                            <div class={styles.paperSectionBody}>
                               <p>{section.body[lang]}</p>
                               {section.table && (
-                                <figure className={styles.analysisTableWrap}>
-                                  <div className={styles.analysisTableScroll}>
-                                    <table className={styles.analysisTable}>
+                                <figure class={styles.analysisTableWrap}>
+                                  <div class={styles.analysisTableScroll}>
+                                    <table class={styles.analysisTable}>
                                       <thead>
                                         <tr>
                                           {section.table.columns.map((col) => <th key={col.en}>{col[lang]}</th>)}
@@ -616,18 +609,18 @@ export default function InternationalTaxOps() {
         )}
 
         {mainTab === 'wiki' && (
-          <section className={styles.panel}>
-            <div className={styles.sectionHead}>
+          <section class={styles.panel}>
+            <div class={styles.sectionHead}>
               <div>
                 <h2>{t.wiki}</h2>
                 <p>{t.wikiLead}</p>
               </div>
               <Library size={18} />
             </div>
-            <div className={styles.wikiFilters}>
+            <div class={styles.wikiFilters}>
               <button
                 type="button"
-                className={wikiCategory === 'all' ? styles.active : ''}
+                class={wikiCategory === 'all' ? styles.active : ''}
                 onClick={() => setWikiCategory('all')}
               >
                 {t.all}
@@ -636,7 +629,7 @@ export default function InternationalTaxOps() {
                 <button
                   key={id}
                   type="button"
-                  className={wikiCategory === id ? styles.active : ''}
+                  class={wikiCategory === id ? styles.active : ''}
                   onClick={() => setWikiCategory(id)}
                 >
                   {t[labelKey]}
@@ -645,19 +638,19 @@ export default function InternationalTaxOps() {
             </div>
             {glossaryGroups.map((group) => (
               <div key={group.id}>
-                <h3 className={styles.wikiGroupHead}>{group.label[lang]}</h3>
-                <div className={styles.analysisGrid}>
+                <h3 class={styles.wikiGroupHead}>{group.label[lang]}</h3>
+                <div class={styles.analysisGrid}>
                   {group.entries.map((entry) => (
-                    <article key={entry.id} className={styles.analysisCard}>
-                      <div className={styles.tagRow}>
+                    <article key={entry.id} class={styles.analysisCard}>
+                      <div class={styles.tagRow}>
                         <span>{t[`${entry.category}Cat`]}</span>
                       </div>
                       <h3>{entry.term[lang]}</h3>
-                      <div className={styles.analysisBlock}>
+                      <div class={styles.analysisBlock}>
                         <p>{entry.definition[lang]}</p>
                       </div>
                       {entry.whyItMatters && (
-                        <div className={styles.analysisBlock}>
+                        <div class={styles.analysisBlock}>
                           <span>{t.whyMatters}</span>
                           <p>{entry.whyItMatters[lang]}</p>
                         </div>
@@ -675,31 +668,31 @@ export default function InternationalTaxOps() {
         )}
 
         {mainTab === 'digest' && (
-          <section className={styles.panel}>
-            <div className={styles.sectionHead}>
+          <section class={styles.panel}>
+            <div class={styles.sectionHead}>
               <h2>{t.digest}</h2>
               <Activity size={18} />
             </div>
             {filteredDigest.length === 0 ? (
-              <p className={styles.filterDesc}>{t.digestEmpty}</p>
+              <p class={styles.filterDesc}>{t.digestEmpty}</p>
             ) : (
-              <div className={styles.controversyList}>
+              <div class={styles.controversyList}>
                 {filteredDigest.map((item) => (
-                  <article key={item.id} className={styles.controversyCard}>
+                  <article key={item.id} class={styles.controversyCard}>
                     <h3>{item.headline[lang]}</h3>
                     <p>{item.analysis[lang]}</p>
-                    <div className={styles.tagRow}>
+                    <div class={styles.tagRow}>
                       <span>{item.date}</span>
                       <span>{labelFor('authorityTier', item.authorityTier, lang)}</span>
                       <span>{verificationLabel(item.verification, lang)}</span>
                     </div>
                     {item.relatedTopicIds?.length > 0 && (
-                      <div className={styles.controversyRelated}>
+                      <div class={styles.controversyRelated}>
                         <span>{t.relatedTopics}</span>
                         {item.relatedTopicIds.map((id) => <span key={id}>{topicTitleById(id, lang)}</span>)}
                       </div>
                     )}
-                    <div className={styles.controversyCitation}>
+                    <div class={styles.controversyCitation}>
                       <span>{sourceTitleById(item.sourceId, lang)}</span>
                       <a href={item.sourceUrl} target="_blank" rel="noreferrer">{t.open}<ArrowUpRight size={14} /></a>
                     </div>
@@ -711,16 +704,16 @@ export default function InternationalTaxOps() {
         )}
 
         {mainTab === 'sources' && (
-          <section className={styles.panel}>
-            <div className={styles.sectionHead}>
+          <section class={styles.panel}>
+            <div class={styles.sectionHead}>
               <h2>{t.sourceRegistry}</h2>
               <CheckCircle2 size={18} />
             </div>
-            <div className={styles.sourceTable}>
+            <div class={styles.sourceTable}>
               {filteredSources.map((source) => (
-                <article key={source.id} className={styles.sourceRow}>
+                <article key={source.id} class={styles.sourceRow}>
                   <div>
-                    <strong>{source.title[lang]}</strong>
+                    <strong>{source.title[langState.value]}</strong>
                     <span>{source.institution}</span>
                   </div>
                   <Pill icon={ShieldCheck} text={labelFor('authorityTier', source.authorityTier, lang)} />
@@ -735,53 +728,53 @@ export default function InternationalTaxOps() {
         )}
 
         {mainTab === 'relations' && (
-          <section className={`${styles.panel} ${styles.frontier}`}>
-            <div className={styles.sectionHead}>
+          <section class={`${styles.panel} ${styles.frontier}`}>
+            <div class={styles.sectionHead}>
               <div>
                 <h2>{t.relations}</h2>
                   <p>{lang === 'zh' ? '拖曳節點、縮放畫面，查看已研究來源與議題之間的連線。' : 'Drag nodes and zoom to inspect the connections between researched sources and topics.'}</p>
               </div>
               <GitBranch size={18} />
             </div>
-            <div className={styles.relationCanvas}>
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                fitView
+            <div class={styles.relationCanvas}>
+              <VueFlow
+                nodes={nodes.value}
+                edges={edges.value}
+                onUpdate:nodes={(value) => { nodes.value = value; }}
+                onUpdate:edges={(value) => { edges.value = value; }}
+                fitViewOnInit
                 minZoom={0.35}
                 maxZoom={1.45}
               >
                 <Background color="#d9dee2" gap={18} size={1} />
                 <Controls showInteractive={false} />
-              </ReactFlow>
+              </VueFlow>
             </div>
           </section>
         )}
 
         {mainTab === 'controversies' && (
-          <section className={styles.panel}>
-            <div className={styles.sectionHead}>
+          <section class={styles.panel}>
+            <div class={styles.sectionHead}>
               <h2>{t.controversies}</h2>
               <Scale size={18} />
             </div>
-            <div className={styles.controversyList}>
+            <div class={styles.controversyList}>
               {controversies.map((item) => (
-                <article key={item.id} className={styles.controversyCard}>
+                <article key={item.id} class={styles.controversyCard}>
                   <h3>{item.title[lang]}</h3>
                   <p>{item.summary[lang]}</p>
-                  <div className={styles.tagRow}>
+                  <div class={styles.tagRow}>
                     <span>{labelFor('authorityTier', item.authorityTier, lang)}</span>
                     {item.topicDomain.slice(0, 3).map((domain) => <span key={domain}>{domain}</span>)}
                   </div>
                   {item.relatedTopicIds?.length > 0 && (
-                    <div className={styles.controversyRelated}>
+                    <div class={styles.controversyRelated}>
                       <span>{t.relatedTopics}</span>
                       {item.relatedTopicIds.map((id) => <span key={id}>{topicTitleById(id, lang)}</span>)}
                     </div>
                   )}
-                  <div className={styles.controversyCitation}>
+                  <div class={styles.controversyCitation}>
                     <span>{item.citation.author} — {item.citation.venue}, {item.citation.date}</span>
                     {item.internalLink ? (
                       <Link to={item.internalLink}>{t.liveCase}<ArrowUpRight size={14} /></Link>
@@ -797,17 +790,38 @@ export default function InternationalTaxOps() {
       </section>
     </main>
   );
+};
 }
+});
+export default InternationalTaxOps;
 
-function Pill({ icon: Icon, text }) {
-  return <span className={styles.pill}><Icon size={14} />{text}</span>;
+const Pill = defineComponent({
+name: 'Pill',
+props: ["icon","text"],
+setup(props, { slots }) {
+
+return () => {
+const { icon: Icon, text } = props;
+
+return <span class={styles.pill}><Icon size={14} />{text}</span>;
+};
 }
+});
 
-function InfoLine({ label, value }) {
-  return (
-    <div className={styles.infoLine}>
+const InfoLine = defineComponent({
+name: 'InfoLine',
+props: ["label","value"],
+setup(props, { slots }) {
+
+return () => {
+const { label, value } = props;
+
+return (
+    <div class={styles.infoLine}>
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
   );
+};
 }
+});

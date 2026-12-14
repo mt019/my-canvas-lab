@@ -1,10 +1,11 @@
-import React, { Suspense, lazy, useMemo } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
-import { ArrowRight, AudioLines, BookMarked, BookOpen, CalendarDays, Castle, ChevronsDown, Coins, Droplets, FileSearch, Film, Gavel, Globe2, GraduationCap, Landmark, Languages, Mic, Music, Music2, NotebookPen, Palette, Piano, Puzzle, Receipt, Scale, ScrollText, ShieldAlert, Sigma, Wind } from 'lucide-react';
+import { ref, Fragment } from 'vue';
+import { readProps as __readProps } from './native/props.js';
+import { defineComponent, defineAsyncComponent, Suspense } from 'vue';
+import { createRouter, createWebHistory, RouterView, RouterLink as Link, useRoute } from 'vue-router';
+import { ArrowRight, AudioLines, BookMarked, BookOpen, CalendarDays, Castle, ChevronsDown, Coins, Droplets, FileSearch, Film, Gavel, Globe2, GraduationCap, Landmark, Languages, Mic, Music, Music2, NotebookPen, Palette, Piano, Puzzle, Receipt, Scale, ScrollText, ShieldAlert, Sigma, Wind } from 'lucide-vue-next';
 import SeoHead from './components/SeoHead';
 import ScrollToTop from './components/ScrollToTop';
 import BackToTop from './components/BackToTop';
-import FrontDoor from './components/FrontDoor';
 import AccountControl from './components/AccountControl';
 import BackLink from './components/BackLink';
 import { AuthProvider } from './personal-state/AuthProvider';
@@ -26,43 +27,31 @@ import { localizedPathsForRoute, splitLanguagePath } from './lib/siteLanguages';
 // independent sites and their files are gone from this repo entirely — the
 // cards on /all are external links with no page or data graph behind them,
 // assembled from a PAGE_META entry plus a route stub in App() below.
-const pages = import.meta.glob([
-  './pages/**/*.{jsx,tsx}',
-  '!./pages/Notes.jsx',
-  '!./pages/_notes/**',
-  '!./pages/JirsForeignLaw.jsx',
-  '!./pages/LegalGlossary.jsx',
-  '!./pages/_jirs-glossary/**',
-]);
-
+const pages = import.meta.glob(['./pages/**/*.{jsx,tsx}', '!./pages/Notes.jsx', '!./pages/_notes/**', '!./pages/JirsForeignLaw.jsx', '!./pages/LegalGlossary.jsx', '!./pages/_jirs-glossary/**']);
 const CANVAS_BUILD = import.meta.env.VITE_DEPLOY_TARGET === 'canvas';
-
-const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+const kebab = name => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
 /* The file-path rule cannot express a parameter, so a page that needs one names
    its own path here. 2026-08-25 起是空的：唯一的兩條（統計術語頁與標籤頁）隨統計站
    退役刪除，現役副本在 stat.phenomcanvas.com。scripts/routes.mjs 有同名的一份，
    加參數路由時兩邊都要寫。 */
 const PARAM_ROUTES = {};
-
 function routeFor(path) {
   const rel = path.replace('./pages/', '').replace(/\.(jsx|tsx)$/, '');
   const parts = rel.split('/');
   const name = parts.pop();
   if (PARAM_ROUTES[name]) return PARAM_ROUTES[name];
-  return parts.length === 0
-    ? `/${name.toLowerCase()}`
-    : `/${parts.map(kebab).join('/')}/${kebab(name)}`;
+  return parts.length === 0 ? `/${name.toLowerCase()}` : `/${parts.map(kebab).join('/')}/${kebab(name)}`;
 }
-
-const PAGE_META = { // token-exempt: per-page identity chip colors (data, not styling)
+const PAGE_META = {
+  // token-exempt: per-page identity chip colors (data, not styling)
   VintageRec: {
     name: 'Vintage REC',
     desc: '復古色調與動態漏光，可預覽、選片段並壓縮匯出影片',
     Icon: Film,
     accent: 'var(--c-line)',
     accentText: 'var(--c-ink-faint)',
-    group: 'tool',
+    group: 'tool'
   },
   StatisticsLab: {
     name: '統計學實驗室',
@@ -73,9 +62,9 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     group: 'learn',
     en: {
       name: 'Statistics Lab',
-      desc: 'Interactive, sourced essays on why statistical methods have the shape they do and where they break',
+      desc: 'Interactive, sourced essays on why statistical methods have the shape they do and where they break'
     },
-    externalUrl: 'https://stat.phenomcanvas.com/',
+    externalUrl: 'https://stat.phenomcanvas.com/'
   },
   AutoTuner: {
     name: '自動調音器',
@@ -83,7 +72,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Music2,
     accent: 'var(--c-line)',
     accentText: 'var(--c-ink-faint)',
-    group: 'tool',
+    group: 'tool'
   },
   UkuleleTuner: {
     name: '烏克麗麗調音器',
@@ -91,7 +80,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Music,
     accent: '#d8e2dc',
     accentText: '#6d8b74',
-    group: 'tool',
+    group: 'tool'
   },
   VocalTuner: {
     name: '聲音調音器',
@@ -99,7 +88,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Mic,
     accent: '#dde0f0',
     accentText: '#7a7ea8',
-    group: 'tool',
+    group: 'tool'
   },
   ElectricPiano: {
     name: 'Klavier',
@@ -107,7 +96,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Piano,
     accent: '#dde0f0',
     accentText: '#6a6fa0',
-    group: 'tool',
+    group: 'tool'
   },
   // 使用者腳本區：總覽上首頁，三支各自的落地頁只從總覽進得去（listed: false）。
   // 安裝檔不在這個網域（2026-08-06 起放 GitHub，見 validate:userscripts 開頭），這裡只有說明頁。
@@ -122,7 +111,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     seoDesc: USERSCRIPTS_DESC,
     keywords: USERSCRIPTS_KEYWORDS,
     type: 'CollectionPage',
-    buildSchema: userscriptsSchema,
+    buildSchema: userscriptsSchema
   },
   LawItemLabeler: {
     name: '法規條文項次顯示器',
@@ -137,7 +126,10 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     keywords: scriptSeo('law-item-labeler').keywords,
     type: 'SoftwareApplication',
     buildSchema: scriptSchema('law-item-labeler'),
-    parent: { name: '使用者腳本', path: '/userscripts' },
+    parent: {
+      name: '使用者腳本',
+      path: '/userscripts'
+    }
   },
   SocialAutoExpand: {
     name: '社群貼文自動展開',
@@ -152,7 +144,10 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     keywords: scriptSeo('social-auto-expand').keywords,
     type: 'SoftwareApplication',
     buildSchema: scriptSchema('social-auto-expand'),
-    parent: { name: '使用者腳本', path: '/userscripts' },
+    parent: {
+      name: '使用者腳本',
+      path: '/userscripts'
+    }
   },
   Fjud: {
     name: '裁判書一鍵查詢',
@@ -167,7 +162,10 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     keywords: scriptSeo('fjud').keywords,
     type: 'SoftwareApplication',
     buildSchema: scriptSchema('fjud'),
-    parent: { name: '使用者腳本', path: '/userscripts' },
+    parent: {
+      name: '使用者腳本',
+      path: '/userscripts'
+    }
   },
   AirPollutionFee: {
     name: '空氣污染防制費',
@@ -175,7 +173,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Wind,
     accent: '#d0dce8',
     accentText: '#3a5878',
-    group: 'analysis',
+    group: 'analysis'
   },
   FuelTaxBreakdown: {
     name: '日本油稅分析',
@@ -183,7 +181,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Droplets,
     accent: '#f0e8d8',
     accentText: '#9a7e5a',
-    group: 'analysis',
+    group: 'analysis'
   },
   GovernmentDebt: {
     name: '政府債務地圖',
@@ -191,7 +189,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Landmark,
     accent: '#c8d8e8',
     accentText: '#305878',
-    group: 'analysis',
+    group: 'analysis'
   },
   ManusMetaAcquisition: {
     name: 'Manus–Meta 跨境收購',
@@ -201,7 +199,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accentText: '#3b4f78',
     // 實證研究而非議題解析：吃 intlTaxOps/manusCase.json，有分離資料層、可延伸的 IEL 研究案例
     // （見 memory project_manus_research），不是靜態制度拆解。
-    group: 'empirical',
+    group: 'empirical'
   },
   InternationalTaxOps: {
     name: '國際稅法前沿',
@@ -209,7 +207,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Globe2,
     accent: '#d7e7e5',
     accentText: '#1f6f69',
-    group: 'analysis',
+    group: 'analysis'
   },
   FiscalEnforcementRisk: {
     name: '地方財政與遠洋捕撈',
@@ -217,7 +215,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: FileSearch,
     accent: '#dfe8dc',
     accentText: '#315f4d',
-    group: 'empirical',
+    group: 'empirical'
   },
   XiaohongshuRisk: {
     name: '小紅書資料集查核',
@@ -226,7 +224,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: ShieldAlert,
     accent: '#f2e4dd',
     accentText: '#9b5f4c',
-    group: 'empirical',
+    group: 'empirical'
   },
   ConstitutionalCourt: {
     name: '憲法法庭案例庫',
@@ -235,7 +233,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#e8dae0',
     accentText: 'var(--tone-rose-tx)',
     group: 'empirical',
-    externalUrl: 'https://cc.phenomcanvas.com/constitutionalcourt/',
+    externalUrl: 'https://cc.phenomcanvas.com/constitutionalcourt/'
   },
   ChenYinke: {
     name: '陳寅恪《柳如是別傳》',
@@ -244,7 +242,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#eae4d6',
     accentText: 'var(--tone-amber-tx)',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/chenyinke/',
+    externalUrl: 'https://studies.phenomcanvas.com/chenyinke/'
   },
   Tokugawa: {
     name: '德川日本入門',
@@ -253,7 +251,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#e8e0d4',
     accentText: '#7a5f42',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/tokugawa/',
+    externalUrl: 'https://studies.phenomcanvas.com/tokugawa/'
   },
   ZhuJiahua: {
     name: '朱家驊研究室',
@@ -262,7 +260,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: 'var(--tone-teal-bg)',
     accentText: 'var(--tone-teal-tx)',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/zhujiahua/',
+    externalUrl: 'https://studies.phenomcanvas.com/zhujiahua/'
   },
   GuZhun: {
     name: '顧準研究室',
@@ -271,7 +269,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: 'var(--tone-plum-bg)',
     accentText: 'var(--tone-plum-tx)',
     group: 'humanities',
-    externalUrl: 'https://studies.phenomcanvas.com/guzhun/',
+    externalUrl: 'https://studies.phenomcanvas.com/guzhun/'
   },
   IiasPublications: {
     name: '中研院法研所出版品',
@@ -280,7 +278,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#eae4d6',
     accentText: 'var(--tone-amber-tx)',
     group: 'corpus',
-    externalUrl: 'https://iias.phenomcanvas.com/',
+    externalUrl: 'https://iias.phenomcanvas.com/'
   },
   GermanLawCourseTimeline: {
     name: '法學名著選讀時序',
@@ -293,7 +291,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: GraduationCap,
     accent: '#ece5d5',
     accentText: '#7c5a43',
-    group: 'corpus',
+    group: 'corpus'
   },
   TranslationAtlas: {
     name: '翻譯工程總覽',
@@ -301,7 +299,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Languages,
     accent: '#d5e0e8',
     accentText: '#246b8f',
-    group: 'corpus',
+    group: 'corpus'
   },
   JirsForeignLaw: {
     name: '司法院外國法翻譯總覽',
@@ -310,7 +308,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#d9dfe6',
     accentText: '#3f5a72',
     group: 'corpus',
-    externalUrl: 'https://judicial-translations.phenomcanvas.com/',
+    externalUrl: 'https://judicial-translations.phenomcanvas.com/'
   },
   LegalGlossary: {
     name: '德語法學譯語表',
@@ -319,7 +317,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#e8e1d2',
     accentText: '#7a6440',
     group: 'corpus',
-    externalUrl: 'https://judicial-translations.phenomcanvas.com/glossary/',
+    externalUrl: 'https://judicial-translations.phenomcanvas.com/glossary/'
   },
   Clay: {
     name: 'Clay｜紫砂與器物',
@@ -328,7 +326,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#e6ddd6',
     accentText: '#7c5c46',
     group: 'humanities',
-    externalUrl: 'https://clay.phenomcanvas.com/',
+    externalUrl: 'https://clay.phenomcanvas.com/'
   },
   FamilyWealth: {
     name: 'Patrimonia｜家族財富研究室',
@@ -337,7 +335,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#ece1d4',
     accentText: '#8a6035',
     group: 'corpus',
-    externalUrl: 'https://wealth.phenomcanvas.com/',
+    externalUrl: 'https://wealth.phenomcanvas.com/'
   },
   TaxLitigation: {
     name: '稅務訴訟計量研究',
@@ -345,7 +343,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Receipt,
     accent: '#dde3ec',
     accentText: '#3c5470',
-    group: 'empirical',
+    group: 'empirical'
   },
   ECFAResearch: {
     name: 'ECFA 地圖',
@@ -353,7 +351,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: ScrollText,
     accent: '#eadde2',
     accentText: 'var(--tone-rose-tx)',
-    group: 'analysis',
+    group: 'analysis'
   },
   PaletteLab: {
     name: '色票試穿間',
@@ -361,7 +359,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Palette,
     accent: '#e4e0d8',
     accentText: '#6f6455',
-    group: 'tool',
+    group: 'tool'
   },
   Notes: {
     name: '手記',
@@ -371,7 +369,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#e7e2d8',
     accentText: '#6f6552',
     group: 'life',
-    listed: false,
+    listed: false
   },
   Brief: {
     name: '簡報',
@@ -379,7 +377,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: CalendarDays,
     accent: '#dde4ec',
     accentText: '#4a5f7a',
-    group: 'life',
+    group: 'life'
   },
   // 活動曆與讀的東西都從簡報的門口進去，不上首頁——首頁列站，站列它自己的東西。
   Reading: {
@@ -389,7 +387,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#dde4ec',
     accentText: '#4a5f7a',
     group: 'life',
-    listed: false,
+    listed: false
   },
   Events: {
     name: '活動曆',
@@ -398,7 +396,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     accent: '#dde4ec',
     accentText: '#4a5f7a',
     group: 'life',
-    listed: false,
+    listed: false
   },
   VocalTraining: {
     name: '聲樂訓練・Vaccai 練習本',
@@ -411,7 +409,7 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: AudioLines,
     accent: '#e6dfe8',
     accentText: '#6f5f7a',
-    group: 'life',
+    group: 'life'
   },
   TaipeiFilmFestival: {
     name: '台北電影節・回顧',
@@ -419,13 +417,14 @@ const PAGE_META = { // token-exempt: per-page identity chip colors (data, not st
     Icon: Film,
     accent: '#f2e3e7',
     accentText: '#945d70',
-    group: 'life',
-  },
+    group: 'life'
+  }
 };
 
 /* Home page identity palette (rose/mauve). Page-local by design — global
    tokens only carry neutral + brand roles; see docs/DESIGN.md. */
-const HOME_VARS = { // token-exempt
+const HOME_VARS = {
+  // token-exempt
   '--home-bg': '#fbf8f9',
   '--home-ink-strong': '#332b30',
   '--home-ink': '#3f3339',
@@ -438,352 +437,381 @@ const HOME_VARS = { // token-exempt
   '--home-arrow-hover': 'var(--tone-rose-tx)',
   '--home-hover': '#fffafb',
   '--home-glow-core': '#f6f0f2',
-  '--home-foot': '#b8a3ab',
+  '--home-foot': '#b8a3ab'
 };
 
 /* 順序＝首頁區塊的先後（每天會打開的 Brief 所在生活雷達放最前，研究與資料庫的主線緊接在後，
    工具收尾）。版面是 CSS 多欄，區塊照這個順序在兩欄裡按高度均分填入，短區塊底下不留空。
    研究側原本擠成一個 15 件的大群，拆成三條：實證研究（有資料層的工作台）、語料・譯庫（可搜尋的
    資料庫）、人文文庫；只做議題總覽或現況地圖的頁降級併入議題解析。 */
-const GROUPS = [
-  { key: 'life', label: '生活雷達', desc: '活動、餘額、行程與日常決策輔助' },
-  { key: 'empirical', label: '實證研究', desc: '自己蒐集原始材料、逐件讀過、可長期延伸的研究工作台' },
-  { key: 'corpus', label: '語料・譯庫', desc: '可搜尋的語料庫、譯庫與書目目錄，直達原文' },
-  { key: 'humanities', label: '人文文庫', desc: '以人物與文本為軸的重排本與文集' },
-  { key: 'analysis', label: '議題解析', desc: '法律、財稅與制度議題的拆解' },
-  { key: 'learn', label: '教學實驗室', desc: '方法本身的來歷與限制，配上可以親手轉動的模擬' },
-  { key: 'tool', label: '即用工具', desc: '可直接操作的工具：音樂、聲音與設計' },
-];
-
-export default function App() {
-  const routes = useMemo(() => {
-    const localRoutes = Object.keys(pages)
-      .filter((path) => !path.includes('/_'))
-      .map((path) => {
-        const name = path.split('/').pop().replace(/\.(jsx|tsx)$/, '');
-        return {
-          name,
-          path: routeFor(path),
-          component: lazy(pages[path]),
-          meta: PAGE_META[name] ?? null,
-        };
-      });
-    // Sites that moved out of this repo stay discoverable on /all without
-    // restoring a local React route or importing their former page/data graph:
-    // each keeps a PAGE_META entry with an externalUrl, and the entry below is
-    // what actually puts the card on the page — PAGE_META alone renders nothing.
-    return [
-      ...localRoutes,
-      // 2026-08-25 拆到 stat.phenomcanvas.com 的統計站。本倉的 11 個頁面、56 份正文
-      // 與 9 個資料檔同日刪除，舊網址的 308 在 public/_redirects，檔案不得回來由
-      // validate-external-cards.mjs 的「拆走的資料檔」看守。
-      {
-        name: 'StatisticsLab',
-        path: '/statisticslab',
-        component: null,
-        meta: PAGE_META.StatisticsLab,
-      },
-      {
-        name: 'ConstitutionalCourt',
-        path: '/constitutionalcourt',
-        component: null,
-        meta: PAGE_META.ConstitutionalCourt,
-      },
-      {
-        name: 'Notes',
-        path: '/notes',
-        component: null,
-        meta: PAGE_META.Notes,
-      },
-      // 2026-08-16 拆到 studies.phenomcanvas.com 的三個專題。本倉的頁面與資料
-      // 2026-08-20 刪除，舊網址的 308 在 public/_redirects，檔案不得回來由
-      // validate-studies-cutover.mjs 看守。
-      {
-        name: 'ChenYinke',
-        path: '/chenyinke',
-        component: null,
-        meta: PAGE_META.ChenYinke,
-      },
-      {
-        name: 'Tokugawa',
-        path: '/tokugawa',
-        component: null,
-        meta: PAGE_META.Tokugawa,
-      },
-      {
-        name: 'ZhuJiahua',
-        path: '/zhujiahua',
-        component: null,
-        meta: PAGE_META.ZhuJiahua,
-      },
-      // 顧準研究室原生在 studies.phenomcanvas.com，本倉沒有過這個頁面。這一條在的
-      // 理由與上面三個不同：/all 的卡片是從路由表長出來的，沒有它就沒有站內入口。
-      {
-        name: 'GuZhun',
-        path: '/guzhun',
-        component: null,
-        meta: PAGE_META.GuZhun,
-      },
-      // 2026-08-20 拆到 iias.phenomcanvas.com。本倉的頁面與 362 KB 資料同日刪除，
-      // 舊網址的 308 在 public/_redirects。
-      {
-        name: 'IiasPublications',
-        path: '/iiaspublications',
-        component: null,
-        meta: PAGE_META.IiasPublications,
-      },
-      {
-        name: 'JirsForeignLaw',
-        path: '/jirsforeignlaw',
-        component: null,
-        meta: PAGE_META.JirsForeignLaw,
-      },
-      {
-        name: 'LegalGlossary',
-        path: '/legalglossary',
-        component: null,
-        meta: PAGE_META.LegalGlossary,
-      },
-      {
-        name: 'FamilyWealth',
-        path: '/familywealth',
-        component: null,
-        meta: PAGE_META.FamilyWealth,
-      },
-      // Clay 的獨立站入口。
-      {
-        name: 'Clay',
-        path: '/clay',
-        component: null,
-        meta: PAGE_META.Clay,
-      },
-    ];
-  }, []);
-
-  return (
-    <AuthProvider>
-      <Router>
-        <ScrollToTop />
-        <Suspense fallback={
-        <div
-          className="min-h-screen flex items-center justify-center"
-          style={{ ...HOME_VARS, background: 'var(--home-bg)' }}
-        >
-          {/* A soft breathing light, not a spinner — the same motif as the front
-              door, so a route load reads as the light carrying you in. */}
-          <div
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: 'var(--home-glow-core)',
-              boxShadow: '0 0 26px 8px rgba(201,169,180,.55)',
-              animation: 'fdBreathe 1.8s ease-in-out infinite',
-            }}
-          />
-          <style>{'@keyframes fdBreathe{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.12)}}'}</style>
-        </div>
-      }>
-        <Routes>
-          <Route path="/" element={CANVAS_BUILD ? <HomePage routes={routes} /> : <FrontDoor />} />
-          {!CANVAS_BUILD && <Route path="/all" element={<HomePage routes={routes} />} />}
-          {routes.filter((route) => route.component).map((route) => (
-            <Route key={route.path} path={route.path} element={<PageRoute route={route} />} />
-          ))}
-          {routes.filter((route) => route.component).flatMap((route) =>
-            localizedPathsForRoute(route.path).map(({ path }) => (
-              <Route key={path} path={path} element={<PageRoute route={route} />} />
-            ))
-          )}
-        </Routes>
-        </Suspense>
-        <BackToTop />
-      </Router>
-    </AuthProvider>
-  );
-}
-
-
-
-function PageRoute({ route }) {
-  const { pathname } = useLocation();
-  const { language } = splitLanguagePath(pathname);
-  const localizedMeta = language === 'zh-Hant-TW' ? null : route.meta?.[language];
-  const page = route.meta ? {
-    ...route.meta,
-    name: localizedMeta?.name ?? route.meta.name,
-    // meta.title（完整 SEO 標題）要在退到「名稱｜站名」之前先讀——原本這行跳過它，
-    // 中文路徑下每一頁自訂的 SEO 標題都被丟掉，搜尋結果只剩短名。
-    title: localizedMeta?.title ?? route.meta.title ?? `${localizedMeta?.name ?? route.meta.name}｜Phenom Canvas Lab`,
-    // desc 是首頁卡片上的一行文案，seoDesc 是給搜尋與答案引擎的長描述（塞得下數字與涵蓋範圍）。
-    // 兩者用途不同：卡片要一眼掃過，描述要能被整段引用。只寫 desc 時兩邊共用。
-    description: localizedMeta?.seoDesc ?? localizedMeta?.desc ?? route.meta.seoDesc ?? route.meta.desc,
-    type: route.meta.type ?? (route.meta.group === 'tool' ? 'SoftwareApplication' : 'WebPage'),
-    indexable: !['PaletteLab', 'TaipeiFilmFestival'].includes(route.name),
-  } : undefined;
-  const Page = route.component;
-  return <><SeoHead page={page} /><Page /></>;
-}
-
-function RouteRow({ route }) {
-  const { name, desc, Icon, accent, accentText } = route.meta;
-  const row = (
-    <>
-      <div
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-        style={{ backgroundColor: accent }}
-      >
-        <Icon size={16} style={{ color: accentText }} strokeWidth={2} />
+const GROUPS = [{
+  key: 'life',
+  label: '生活雷達',
+  desc: '活動、餘額、行程與日常決策輔助'
+}, {
+  key: 'empirical',
+  label: '實證研究',
+  desc: '自己蒐集原始材料、逐件讀過、可長期延伸的研究工作台'
+}, {
+  key: 'corpus',
+  label: '語料・譯庫',
+  desc: '可搜尋的語料庫、譯庫與書目目錄，直達原文'
+}, {
+  key: 'humanities',
+  label: '人文文庫',
+  desc: '以人物與文本為軸的重排本與文集'
+}, {
+  key: 'analysis',
+  label: '議題解析',
+  desc: '法律、財稅與制度議題的拆解'
+}, {
+  key: 'learn',
+  label: '教學實驗室',
+  desc: '方法本身的來歷與限制，配上可以親手轉動的模擬'
+}, {
+  key: 'tool',
+  label: '即用工具',
+  desc: '可直接操作的工具：音樂、聲音與設計'
+}];
+const routes = (() => {
+  const localRoutes = Object.keys(pages).filter(path => !path.includes('/_')).map(path => {
+    const name = path.split('/').pop().replace(/\.(jsx|tsx)$/, '');
+    return {
+      name,
+      path: routeFor(path),
+      component: defineAsyncComponent(pages[path]),
+      meta: PAGE_META[name] ?? null
+    };
+  });
+  // Sites that moved out of this repo stay discoverable on /all without
+  // restoring a local React route or importing their former page/data graph:
+  // each keeps a PAGE_META entry with an externalUrl, and the entry below is
+  // what actually puts the card on the page — PAGE_META alone renders nothing.
+  return [...localRoutes,
+  // 2026-08-25 拆到 stat.phenomcanvas.com 的統計站。本倉的 11 個頁面、56 份正文
+  // 與 9 個資料檔同日刪除，舊網址的 308 在 public/_redirects，檔案不得回來由
+  // validate-external-cards.mjs 的「拆走的資料檔」看守。
+  {
+    name: 'StatisticsLab',
+    path: '/statisticslab',
+    component: null,
+    meta: PAGE_META.StatisticsLab
+  }, {
+    name: 'ConstitutionalCourt',
+    path: '/constitutionalcourt',
+    component: null,
+    meta: PAGE_META.ConstitutionalCourt
+  }, {
+    name: 'Notes',
+    path: '/notes',
+    component: null,
+    meta: PAGE_META.Notes
+  },
+  // 2026-08-16 拆到 studies.phenomcanvas.com 的三個專題。本倉的頁面與資料
+  // 2026-08-20 刪除，舊網址的 308 在 public/_redirects，檔案不得回來由
+  // validate-studies-cutover.mjs 看守。
+  {
+    name: 'ChenYinke',
+    path: '/chenyinke',
+    component: null,
+    meta: PAGE_META.ChenYinke
+  }, {
+    name: 'Tokugawa',
+    path: '/tokugawa',
+    component: null,
+    meta: PAGE_META.Tokugawa
+  }, {
+    name: 'ZhuJiahua',
+    path: '/zhujiahua',
+    component: null,
+    meta: PAGE_META.ZhuJiahua
+  },
+  // 顧準研究室原生在 studies.phenomcanvas.com，本倉沒有過這個頁面。這一條在的
+  // 理由與上面三個不同：/all 的卡片是從路由表長出來的，沒有它就沒有站內入口。
+  {
+    name: 'GuZhun',
+    path: '/guzhun',
+    component: null,
+    meta: PAGE_META.GuZhun
+  },
+  // 2026-08-20 拆到 iias.phenomcanvas.com。本倉的頁面與 362 KB 資料同日刪除，
+  // 舊網址的 308 在 public/_redirects。
+  {
+    name: 'IiasPublications',
+    path: '/iiaspublications',
+    component: null,
+    meta: PAGE_META.IiasPublications
+  }, {
+    name: 'JirsForeignLaw',
+    path: '/jirsforeignlaw',
+    component: null,
+    meta: PAGE_META.JirsForeignLaw
+  }, {
+    name: 'LegalGlossary',
+    path: '/legalglossary',
+    component: null,
+    meta: PAGE_META.LegalGlossary
+  }, {
+    name: 'FamilyWealth',
+    path: '/familywealth',
+    component: null,
+    meta: PAGE_META.FamilyWealth
+  },
+  // Clay 的獨立站入口。
+  {
+    name: 'Clay',
+    path: '/clay',
+    component: null,
+    meta: PAGE_META.Clay
+  }];
+})();
+const HomeView = defineComponent({
+  setup() {
+    return () => <HomePage routes={routes} />;
+  }
+});
+const records = [{
+  path: '/',
+  component: HomeView
+}, ...routes.filter(r => r.component).flatMap(route => [route.path, ...localizedPathsForRoute(route.path).map(x => x.path)].map(path => ({
+  path,
+  component: defineComponent({
+    setup() {
+      return () => <PageRoute route={route} />;
+    }
+  })
+})))];
+records.push({
+  path: '/:pathMatch(.*)*',
+  component: defineComponent({
+    setup() {
+      return () => <main class="min-h-screen bg-paper px-6 py-16 text-ink"><h1>找不到這一頁。</h1><Link to="/">專案索引</Link></main>;
+    }
+  })
+});
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: records,
+  scrollBehavior(to, from, saved) {
+    return saved || (to.hash ? {
+      el: to.hash
+    } : {
+      top: 0
+    });
+  }
+});
+export default defineComponent({
+  name: 'CanvasApp',
+  setup() {
+    return () => <AuthProvider><ScrollToTop /><Suspense><RouterView /></Suspense><BackToTop /></AuthProvider>;
+  }
+});
+const PageRoute = defineComponent({
+  props: ['route'],
+  setup(props) {
+    const location = useRoute();
+    return () => {
+      const route = props.route;
+      const pathname = location.path;
+      const {
+        language
+      } = splitLanguagePath(pathname);
+      const localizedMeta = language === 'zh-Hant-TW' ? null : route.meta?.[language];
+      const page = route.meta ? {
+        ...route.meta,
+        name: localizedMeta?.name ?? route.meta.name,
+        // meta.title（完整 SEO 標題）要在退到「名稱｜站名」之前先讀——原本這行跳過它，
+        // 中文路徑下每一頁自訂的 SEO 標題都被丟掉，搜尋結果只剩短名。
+        title: localizedMeta?.title ?? route.meta.title ?? `${localizedMeta?.name ?? route.meta.name}｜Phenom Canvas Lab`,
+        // desc 是首頁卡片上的一行文案，seoDesc 是給搜尋與答案引擎的長描述（塞得下數字與涵蓋範圍）。
+        // 兩者用途不同：卡片要一眼掃過，描述要能被整段引用。只寫 desc 時兩邊共用。
+        description: localizedMeta?.seoDesc ?? localizedMeta?.desc ?? route.meta.seoDesc ?? route.meta.desc,
+        type: route.meta.type ?? (route.meta.group === 'tool' ? 'SoftwareApplication' : 'WebPage'),
+        indexable: !['PaletteLab', 'TaipeiFilmFestival'].includes(route.name)
+      } : undefined;
+      const Page = route.component;
+      return <><SeoHead page={page} /><Page /></>;
+    };
+  }
+});
+const RouteRow = defineComponent({
+  name: "RouteRow",
+  inheritAttrs: false,
+  props: ["route", "children"],
+  setup(__props, {
+    slots: __slots
+  }) {
+    const {
+      route
+    } = __readProps(__props, __slots);
+    return () => {
+      const {
+        route
+      } = __readProps(__props, __slots);
+      const {
+        name,
+        desc,
+        Icon,
+        accent,
+        accentText
+      } = route.meta;
+      const row = <>
+      <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg" style={{
+          backgroundColor: accent
+        }}>
+        <Icon size={16} style={{
+            color: accentText
+          }} strokeWidth={2} />
       </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-token-sm font-bold leading-snug text-[var(--home-ink-strong)]">{name}</div>
-        <div className="mt-0.5 text-token-xs leading-relaxed text-[var(--home-ink-faint)]">{desc}</div>
+      <div class="flex-1 min-w-0">
+        <div class="text-token-sm font-bold leading-snug text-[var(--home-ink-strong)]">{name}</div>
+        <div class="mt-0.5 text-token-xs leading-relaxed text-[var(--home-ink-faint)]">{desc}</div>
       </div>
-      <ArrowRight
-        size={14}
-        className="shrink-0 text-[var(--home-arrow)] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[var(--home-arrow-hover)]"
-      />
-    </>
-  );
-  const className = "group grid grid-cols-[34px_1fr_auto] items-center gap-3 border-b border-[var(--home-line)] py-3 transition-colors hover:bg-[var(--home-hover)]";
-  return route.meta.externalUrl ? (
-    <a
-      href={route.meta.externalUrl}
-      className={className}
-    >
+      <ArrowRight size={14} class="shrink-0 text-[var(--home-arrow)] transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[var(--home-arrow-hover)]" />
+    </>;
+      const className = "group grid grid-cols-[34px_1fr_auto] items-center gap-3 border-b border-[var(--home-line)] py-3 transition-colors hover:bg-[var(--home-hover)]";
+      return route.meta.externalUrl ? <a href={route.meta.externalUrl} class={className}>
       {row}
-    </a>
-  ) : (
-    <Link
-      to={route.path}
-      className={className}
-    >
+    </a> : <Link to={route.path} class={className}>
       {row}
-    </Link>
-  );
-}
-
+    </Link>;
+    };
+  }
+});
 const GROUP_META = {
-  life: { note: 'practical decision radar' },
-  empirical: { note: 'empirical research workbench' },
-  corpus: { note: 'searchable corpora & reference' },
-  humanities: { note: 'humanities archive' },
-  analysis: { note: 'legal & policy analysis' },
-  learn: { note: 'interactive method teaching' },
-  tool: { note: 'interactive tools' },
+  life: {
+    note: 'practical decision radar'
+  },
+  empirical: {
+    note: 'empirical research workbench'
+  },
+  corpus: {
+    note: 'searchable corpora & reference'
+  },
+  humanities: {
+    note: 'humanities archive'
+  },
+  analysis: {
+    note: 'legal & policy analysis'
+  },
+  learn: {
+    note: 'interactive method teaching'
+  },
+  tool: {
+    note: 'interactive tools'
+  }
 };
-
-function HomePage({ routes }) {
-  // listed: false — the page is real and indexable, it just is not a front-door
-  // entry (an article reached through its hub). Without this it would still
-  // surface below, via the ungrouped fallback.
-  const known = routes.filter((r) => r.meta && r.meta.listed !== false);
-  const unknown = routes.filter((r) => !r.meta);
-  // Directory of the front-door canvases, as an ItemList in the homepage JSON-LD.
-  // Mirrors the links rendered below, so it describes on-screen content only.
-  const directory = known.map((r) => ({
-    name: r.meta.name,
-    description: r.meta.desc,
-    path: r.path,
-    url: r.meta.externalUrl,
-  }));
-  return (
-    <div
-      className="min-h-screen paper-texture bg-[var(--home-bg)] px-4 font-sans text-[var(--home-ink)] sm:px-6"
-      style={{ ...HOME_VARS, paddingTop: 46, paddingBottom: 64 }}
-    >
+const HomePage = defineComponent({
+  name: "HomePage",
+  inheritAttrs: false,
+  props: ["routes", "children"],
+  setup(__props, {
+    slots: __slots
+  }) {
+    const {
+      routes
+    } = __readProps(__props, __slots);
+    return () => {
+      const {
+        routes
+      } = __readProps(__props, __slots);
+      const known = routes.filter(r => r.meta && r.meta.listed !== false);
+      const unknown = routes.filter(r => !r.meta);
+      const directory = known.map(r => ({
+        name: r.meta.name,
+        description: r.meta.desc,
+        path: r.path,
+        url: r.meta.externalUrl
+      }));
+      return <div class="min-h-screen paper-texture bg-[var(--home-bg)] px-4 font-sans text-[var(--home-ink)] sm:px-6" style={{
+        ...HOME_VARS,
+        paddingTop: "46px",
+        paddingBottom: "64px"
+      }}>
       <SeoHead itemList={directory} />
-      <div className="mx-auto w-full max-w-5xl">
+      <div class="mx-auto w-full max-w-5xl">
 
-        <header className="mb-8 border-b border-[var(--home-line)] pb-7">
+        <header class="mb-8 border-b border-[var(--home-line)] pb-7">
           {/* 清單頁自己的回頭路：箭頭回 apex 的門面。這一頁就是雙擊的落點，所以只有一層。 */}
-          <div className="mb-4 flex items-center justify-between gap-4">
+          <div class="mb-4 flex items-center justify-between gap-4">
             <BackLink />
             <AccountControl />
           </div>
-          <p className="mb-4 font-accent text-[10px] font-bold uppercase tracking-[0.28em] text-[var(--home-accent)]">
-            <span className="inline-flex items-center gap-[0.9em] align-middle">
+          <p class="mb-4 font-accent text-[10px] font-bold uppercase tracking-[0.28em] text-[var(--home-accent)]">
+            <span class="inline-flex items-center gap-[0.9em] align-middle">
               <span>Phenom</span>
-              <span className="h-[3px] w-[3px] shrink-0 rounded-full bg-current opacity-60" />
-              <span className="inline-flex gap-[0.5em]"><span>Canvas</span><span>Lab</span></span>
+              <span class="h-[3px] w-[3px] shrink-0 rounded-full bg-current opacity-60" />
+              <span class="inline-flex gap-[0.5em]"><span>Canvas</span><span>Lab</span></span>
             </span>
           </p>
-          <h1 className="font-display text-3xl font-semibold leading-tight text-[var(--home-ink-strong)] sm:text-4xl">
+          <h1 class="font-display text-3xl font-semibold leading-tight text-[var(--home-ink-strong)] sm:text-4xl">
             專案索引
           </h1>
-          <p className="mt-3 max-w-2xl text-token-sm leading-relaxed text-[var(--home-ink-soft)]">
+          <p class="mt-3 max-w-2xl text-token-sm leading-relaxed text-[var(--home-ink-soft)]">
             陸續做的一些小站，分了幾區，方便找。
           </p>
         </header>
 
         {/* 兩欄 masonry（CSS 多欄）：區塊照高度均分填入，短區塊底下不留空。lg 以下收成單欄。 */}
-        <div className="lg:columns-2 lg:gap-x-10">
-          {GROUPS.map(({ key, label }) => {
-            const items = known.filter((r) => r.meta.group === key);
-            if (items.length === 0) return null;
-            const gm = GROUP_META[key];
-            return (
-              <section key={key} className="mb-8 break-inside-avoid">
-                <div className="mb-2 flex items-end justify-between gap-3 border-b border-[var(--home-line-strong)] pb-2">
+        <div class="lg:columns-2 lg:gap-x-10">
+          {GROUPS.map(({
+              key,
+              label
+            }) => {
+              const items = known.filter(r => r.meta.group === key);
+              if (items.length === 0) return null;
+              const gm = GROUP_META[key];
+              return <section key={key} class="mb-8 break-inside-avoid">
+                <div class="mb-2 flex items-end justify-between gap-3 border-b border-[var(--home-line-strong)] pb-2">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--home-accent)]">{gm?.note}</p>
-                    <h2 className="mt-1 font-display text-lg font-semibold text-[var(--home-ink-strong)]">{label}</h2>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--home-accent)]">{gm?.note}</p>
+                    <h2 class="mt-1 font-display text-lg font-semibold text-[var(--home-ink-strong)]">{label}</h2>
                   </div>
                 </div>
-                <p className="mb-1 text-token-xs leading-relaxed text-[var(--home-ink-faint)]">{GROUPS.find((group) => group.key === key)?.desc}</p>
+                <p class="mb-1 text-token-xs leading-relaxed text-[var(--home-ink-faint)]">{GROUPS.find(group => group.key === key)?.desc}</p>
                 <div>
-                  {items.map((route) => <RouteRow key={route.path} route={route} />)}
+                  {items.map(route => <RouteRow key={route.path} route={route} />)}
                 </div>
-              </section>
-            );
-          })}
+              </section>;
+            })}
 
           {(() => {
-            const ungrouped = known.filter((r) => !r.meta.group);
-            return ungrouped.length > 0 ? (
-              <section className="mb-8 break-inside-avoid">
-                <div className="flex flex-col gap-2">
-                  {ungrouped.map((route) => <RouteRow key={route.path} route={route} />)}
+              const ungrouped = known.filter(r => !r.meta.group);
+              return ungrouped.length > 0 ? <section class="mb-8 break-inside-avoid">
+                <div class="flex flex-col gap-2">
+                  {ungrouped.map(route => <RouteRow key={route.path} route={route} />)}
                 </div>
-              </section>
-            ) : null;
-          })()}
+              </section> : null;
+            })()}
 
-          {unknown.length > 0 && (
-            <section className="mb-8 break-inside-avoid">
-              <p className="mb-2 border-b border-[var(--home-line-strong)] pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--home-accent)]">
+          {unknown.length > 0 && <section class="mb-8 break-inside-avoid">
+              <p class="mb-2 border-b border-[var(--home-line-strong)] pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--home-accent)]">
                 其他
               </p>
               <div>
-                {unknown.map((route) => (
-                  <Link
-                    key={route.path}
-                    to={route.path}
-                    className="group flex items-center gap-4 border-b border-[var(--home-line)] py-3 transition-colors hover:bg-[var(--home-hover)]"
-                  >
-                    <div className="min-w-0 flex-1 text-xs font-bold text-[var(--home-ink-faint)]">{route.name}</div>
-                    <ArrowRight size={13} className="shrink-0 text-[var(--home-arrow)] transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                ))}
+                {unknown.map(route => <Link key={route.path} to={route.path} class="group flex items-center gap-4 border-b border-[var(--home-line)] py-3 transition-colors hover:bg-[var(--home-hover)]">
+                    <div class="min-w-0 flex-1 text-xs font-bold text-[var(--home-ink-faint)]">{route.name}</div>
+                    <ArrowRight size={13} class="shrink-0 text-[var(--home-arrow)] transition-transform group-hover:translate-x-0.5" />
+                  </Link>)}
               </div>
-            </section>
-          )}
+            </section>}
         </div>
 
-        <div className="mt-12 border-t border-[var(--home-line)] pt-5">
-          <p className="font-accent text-[10px] font-bold uppercase tracking-[0.28em] text-[var(--home-accent)]">
-            <span className="inline-flex items-center gap-[0.9em] align-middle">
+        <div class="mt-12 border-t border-[var(--home-line)] pt-5">
+          <p class="font-accent text-[10px] font-bold uppercase tracking-[0.28em] text-[var(--home-accent)]">
+            <span class="inline-flex items-center gap-[0.9em] align-middle">
               <span>Phenom</span>
-              <span className="h-[3px] w-[3px] shrink-0 rounded-full bg-current opacity-60" />
-              <span className="inline-flex gap-[0.5em]"><span>Canvas</span><span>Lab</span></span>
+              <span class="h-[3px] w-[3px] shrink-0 rounded-full bg-current opacity-60" />
+              <span class="inline-flex gap-[0.5em]"><span>Canvas</span><span>Lab</span></span>
             </span>
           </p>
-          <p className="mt-1 text-[10px] font-medium tracking-wide text-[var(--home-foot)]">
+          <p class="mt-1 text-[10px] font-medium tracking-wide text-[var(--home-foot)]">
             音樂 · 研究 · 實驗
           </p>
         </div>
 
       </div>
-    </div>
-  );
-}
+    </div>;
+    };
+  }
+});

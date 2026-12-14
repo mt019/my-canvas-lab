@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import mdx from '@mdx-js/rollup'
+import vue from '@vitejs/plugin-vue';
+import vueJsx from '@vitejs/plugin-vue-jsx';
+import {compile} from '@mdx-js/mdx';
+
 import remarkMath from 'remark-math'
 import remarkGfm from 'remark-gfm'
 import rehypeKatex from 'rehype-katex'
@@ -16,23 +18,14 @@ export default defineConfig({
     // mdExtensions: [] — MDX must claim .mdx only. By default it also compiles
     // .md, which would turn `import report from './x.md?raw'` (a plain string
     // the page renders itself) into a component, and the page breaks.
-    { enforce: 'pre', ...mdx({
-      providerImportSource: '@mdx-js/react',
-      mdExtensions: [],
-      // remarkGfm 為了手記裡的舊文而加（2026-07-29）：Matters 的 <s> 標籤轉成 markdown 是
-      // ~~刪除線~~，而 CommonMark 沒有刪除線，少了它會原樣顯示成波浪號。加它之前先量過：
-      // 站上當時 51 篇 .mdx 加與不加的編譯輸出完全相同（0 位元組差），77 篇舊文草稿也只有
-      // 帶 <s> 的那 4 篇有變化；作者打字拖長音的 `拜托~~~`、`笑~~~` 不是合法的刪除線標記，
-      // gfm 不會動它們。順帶啟用表格、裸網址自動連結、註腳。
-      remarkPlugins: [remarkMath, remarkGfm],
-      rehypePlugins: [rehypeSlug, rehypeKatex],
-    }) },
-    react({ include: /\.(jsx|js|mdx|md|tsx|ts)$/ }),
+    {name:'canvas-mdx-vue',enforce:'pre',async transform(source,id){if(!id.endsWith('.mdx'))return;const result=await compile(source,{jsx:true,providerImportSource:'/src/native/mdx-provider.js',remarkPlugins:[remarkMath,remarkGfm],rehypePlugins:[rehypeSlug,rehypeKatex]});return{code:String(result),map:null};}},
+    vue(),vueJsx({include:/\.(jsx|tsx|mdx)$/}),
   ],
   // 大型 JSON 快照（憲法法庭 7MB）輸出成 JSON.parse("字串") 而非 JS 物件字面量：
   // V8 解析字串裡的 JSON 比解析同等大小的物件字面量快得多，預先渲染每頁都要付一次
   // 這筆解析成本。代價是 JSON 不能用 named import——全站都是 default import，安全。
   json: { stringify: true },
+  define:{__VUE_PROD_HYDRATION_MISMATCH_DETAILS__:true},
   build: {
     // Preserve the Vite 5 browser baseline when upgrading the toolchain.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
@@ -44,8 +37,8 @@ export default defineConfig({
         // Per-page libraries (KaTeX, the graph lib) are left untouched so Vite
         // keeps them in their own lazy page chunks rather than loading them here.
         manualChunks(id) {
-          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|lucide-react)[\\/]/.test(id)) {
-            return 'react-vendor';
+          if (/[\\/]node_modules[\\/](vue|@vue|vue-router|lucide-vue-next)[\\/]/.test(id)) {
+            return 'vue-vendor';
           }
         },
       },

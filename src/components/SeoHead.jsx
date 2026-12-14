@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import {defineComponent, watchEffect} from 'vue';
+import {useRoute} from 'vue-router';
 import { languageAlternates, splitLanguagePath } from '../lib/siteLanguages';
 
 // Do not fall back to a third-party domain. Set VITE_SITE_URL in production
 // when a fixed public URL is needed; local previews use their current origin.
-const SITE_URL = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
+const SITE_URL = (import.meta.env.VITE_SITE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://canvas.phenomcanvas.com')).replace(/\/$/, '');
 
 // The homepage keeps one quiet site card. Individual pages intentionally do
 // not advertise a large image: their title and description should be enough.
@@ -78,13 +78,13 @@ function setAlternateLinks(alternates) {
  * The JSON-LD describes only visible page content: page identity, the site's
  * own directory (itemList, passed only where those links are on screen), and
  * the publishing organisation. It does not invent FAQs, ratings, or dates. */
-export default function SeoHead({ page, itemList }) {
-  const { pathname } = useLocation();
+export default defineComponent({name:'SeoHead',props:['page','itemList'],setup(props){const route=useRoute();watchEffect(()=>{if(typeof document==='undefined')return;const{page,itemList}=props;
+  const pathname = route.path;
   const { language } = splitLanguagePath(pathname);
   const isEnglish = language === 'en';
   const url = `${SITE_URL}${pathname === '/' ? '/' : pathname}`;
   const ogImage = page?.image || (pathname === '/' ? DEFAULT_OG_IMAGE : null);
-  const metadata = useMemo(() => ({
+  const metadata = (() => ({
     title: page?.title || 'Phenom Canvas Lab',
     description: page?.description || (isEnglish ? SITE_DESC_EN : SITE_DESC),
     type: page?.type || 'WebPage',
@@ -93,9 +93,9 @@ export default function SeoHead({ page, itemList }) {
     keywords: page?.keywords,
     parent: page?.parent,
     buildSchema: page?.buildSchema,
-  }), [page, isEnglish]);
+  }))();
 
-  useEffect(() => {
+
     document.title = metadata.title;
     document.documentElement.lang = language;
     setMeta('name', 'description', metadata.description);
@@ -195,7 +195,7 @@ export default function SeoHead({ page, itemList }) {
       document.head.appendChild(script);
     }
     script.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
-  }, [metadata, pathname, url, ogImage, itemList, language, isEnglish]);
 
-  return null;
-}
+
+
+});return()=>null;}});

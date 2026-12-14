@@ -952,7 +952,7 @@
   background: #f8fafb;
 }
 
-.relationCanvas :global(.react-flow__node) {
+.relationCanvas :global(.vue-flow__node) {
   border: 1px solid #cfd9de;
   border-radius: 7px;
   background: #fff;
@@ -966,29 +966,29 @@
   width: 210px;
 }
 
-.relationCanvas :global(.react-flow__node.topicNode) {
+.relationCanvas :global(.vue-flow__node.topicNode) {
   border-color: #bad4ce;
   background: #f6fbfa;
   width: 245px;
 }
 
-.relationCanvas :global(.react-flow__node.sourceNode) {
+.relationCanvas :global(.vue-flow__node.sourceNode) {
   border-color: #d9e0e5;
   background: #fff;
 }
 
-.relationCanvas :global(.react-flow__edge-path) {
+.relationCanvas :global(.vue-flow__edge-path) {
   stroke: #9fb0ba;
   stroke-width: 1.5;
 }
 
-.relationCanvas :global(.react-flow__edge.activeEdge) :global(.react-flow__edge-path) {
+.relationCanvas :global(.vue-flow__edge.activeEdge) :global(.vue-flow__edge-path) {
   stroke: var(--teal);
   stroke-width: 2.4;
 }
 
-.relationCanvas :global(.react-flow__controls),
-.relationCanvas :global(.react-flow__minimap) {
+.relationCanvas :global(.vue-flow__controls),
+.relationCanvas :global(.vue-flow__minimap) {
   border: 1px solid var(--line);
   box-shadow: 0 10px 24px rgba(37, 44, 51, .08);
 }

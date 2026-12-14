@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-
+import { defineComponent, ref, Fragment, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { readProps as __readProps } from '../../native/props.js';
 /*
  * 左欄的來源篩選：/brief 的兩個內頁（讀的東西、活動曆）各自手刻過一份，抽到這裡共用。
  *
@@ -20,132 +21,115 @@ import { useEffect, useState } from 'react';
  * UI 偏好，重開頁面不該被重置。選擇本身不走這裡——那在網址，才貼得出去。
  */
 export function usePersistedFlag(key, initial = false) {
-  const [on, setOn] = useState(() => {
-    try {
-      const v = localStorage.getItem(key);
-      return v == null ? initial : v === '1';
-    } catch {
-      return initial;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, on ? '1' : '0');
-    } catch {
-      /* 無痕模式或 localStorage 滿了。偏好丟了不該讓頁面壞掉。 */
-    }
-  }, [key, on]);
-  return [on, setOn];
+ const on=ref(initial),ready=ref(false);
+ onMounted(()=>{try{const v=localStorage.getItem(key);on.value=v==null?initial:v==='1';}catch{}ready.value=true;});
+ watch(on,value=>{if(!ready.value)return;try{localStorage.setItem(key,value?'1':'0');}catch{}});
+ return [on,value=>{on.value=Boolean(value);}];
 }
 
 const actionBtn = 'transition-colors duration-fast hover:text-accent';
-
-export default function SourceFilter({
-  label = '來源',
-  sources,
-  sections,
-  selectedIds,
-  onChange,
-  radio = false,
-  onRadioChange,
-  countOf,
-  extras,
-}) {
-  const selected = new Set(selectedIds);
-  const allIds = sources.map((s) => s.id);
-
-  const toggleSource = (id) => {
-    if (radio) return onChange([id]); // 單選：只留這一個
-    onChange(selected.has(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
-  };
-
-  /* 整類一起切。分組時一類十來個來源要一個一個關掉才能只看某一類，那不是篩選是勞動。 */
-  const toggleKind = (sec) => {
-    const ids = sec.sources.map((s) => s.id);
-    if (radio) return onChange(ids); // 單選：只留這一類
-    const allOn = ids.every((id) => selected.has(id));
-    onChange(allOn ? selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...selectedIds, ...ids])]);
-  };
-
-  const invert = () => onChange(allIds.filter((id) => !selected.has(id)));
-
-  const SourceButton = ({ s }) => {
-    const on = selected.has(s.id);
-    return (
-      <button
-        type="button"
-        data-source-id={s.id}
-        onClick={() => toggleSource(s.id)}
-        aria-pressed={on}
-        className={`w-full text-left transition-colors duration-fast hover:text-accent ${on ? 'text-ink' : 'text-ink-faint'}`}
-      >
-        <span className="mr-1.5 tabular-nums">{radio ? (on ? '◉' : '○') : on ? '■' : '□'}</span>
+export default defineComponent({
+  name: "SourceFilter",
+  inheritAttrs: false,
+  props: ["label", "sources", "sections", "selectedIds", "onChange", "radio", "onRadioChange", "countOf", "extras", "children"],
+  setup(__props, {
+    slots: __slots
+  }) {
+    const {
+      label = '來源',
+      sources,
+      sections,
+      selectedIds,
+      onChange,
+      radio = false,
+      onRadioChange,
+      countOf,
+      extras
+    } = __readProps(__props, __slots);
+    return () => {
+      const {
+        label = '來源',
+        sources,
+        sections,
+        selectedIds,
+        onChange,
+        radio = false,
+        onRadioChange,
+        countOf,
+        extras
+      } = __readProps(__props, __slots);
+      const selected = new Set(selectedIds);
+      const allIds = sources.map(s => s.id);
+      const toggleSource = id => {
+        if (radio) return onChange([id]); // 單選：只留這一個
+        onChange(selected.has(id) ? selectedIds.filter(x => x !== id) : [...selectedIds, id]);
+      };
+      const toggleKind = sec => {
+        const ids = sec.sources.map(s => s.id);
+        if (radio) return onChange(ids); // 單選：只留這一類
+        const allOn = ids.every(id => selected.has(id));
+        onChange(allOn ? selectedIds.filter(id => !ids.includes(id)) : [...new Set([...selectedIds, ...ids])]);
+      };
+      const invert = () => onChange(allIds.filter(id => !selected.has(id)));
+      const SourceButton = defineComponent({
+        name: "SourceButton",
+        inheritAttrs: false,
+        props: ["s", "children"],
+        setup(__props, {
+          slots: __slots
+        }) {
+          const {
+            s
+          } = __readProps(__props, __slots);
+          return () => {
+            const {
+              s
+            } = __readProps(__props, __slots);
+            const on = selected.has(s.id);
+            return <button type="button" data-source-id={s.id} onClick={() => toggleSource(s.id)} aria-pressed={on} class={`w-full text-left transition-colors duration-fast hover:text-accent ${on ? 'text-ink' : 'text-ink-faint'}`}>
+        <span class="mr-1.5 tabular-nums">{radio ? on ? '◉' : '○' : on ? '■' : '□'}</span>
         {s.label}
-        {countOf ? <span className="ml-1.5 tabular-nums text-ink-faint">{countOf(s.id)}</span> : null}
-      </button>
-    );
-  };
-
-  return (
-    <div>
-      <p className="mb-1.5 font-accent uppercase tracking-[0.12em] text-ink-faint">{label}</p>
-      <div className="mb-3 flex items-center gap-x-3 text-token-xs text-ink-faint">
-        <button type="button" onClick={() => onChange(allIds)} className={actionBtn}>
+        {countOf ? <span class="ml-1.5 tabular-nums text-ink-faint">{countOf(s.id)}</span> : null}
+      </button>;
+          };
+        }
+      });
+      return <div>
+      <p class="mb-1.5 font-accent uppercase tracking-[0.12em] text-ink-faint">{label}</p>
+      <div class="mb-3 flex items-center gap-x-3 text-token-xs text-ink-faint">
+        <button type="button" onClick={() => onChange(allIds)} class={actionBtn}>
           全選
         </button>
-        <button type="button" onClick={() => onChange([])} className={actionBtn}>
+        <button type="button" onClick={() => onChange([])} class={actionBtn}>
           全不選
         </button>
         {/* 反選＝選的與沒選的對調。單選模式下沒有意義（永遠只有一個選著），收起來。 */}
-        {radio ? null : (
-          <button type="button" onClick={invert} className={actionBtn}>
+        {radio ? null : <button type="button" onClick={invert} class={actionBtn}>
             反選
-          </button>
-        )}
-        {onRadioChange ? (
-          <button
-            type="button"
-            onClick={() => onRadioChange(!radio)}
-            aria-pressed={radio}
-            className={`ml-auto transition-colors duration-fast hover:text-accent ${radio ? 'text-ink' : 'text-ink-faint'}`}
-          >
-            <span className="mr-1 tabular-nums">{radio ? '◉' : '○'}</span>
+          </button>}
+        {onRadioChange ? <button type="button" onClick={() => onRadioChange(!radio)} aria-pressed={radio} class={`ml-auto transition-colors duration-fast hover:text-accent ${radio ? 'text-ink' : 'text-ink-faint'}`}>
+            <span class="mr-1 tabular-nums">{radio ? '◉' : '○'}</span>
             單選
-          </button>
-        ) : null}
+          </button> : null}
       </div>
 
-      {extras ? <div className="mb-3">{extras}</div> : null}
+      {extras ? <div class="mb-3">{extras}</div> : null}
 
-      {sections ? (
-        sections.map((sec) => {
-          const ids = sec.sources.map((s) => s.id);
-          const allOn = ids.every((id) => selected.has(id));
-          return (
-            <div key={sec.kind} className="mb-3">
-              <button
-                type="button"
-                onClick={() => toggleKind(sec)}
-                aria-pressed={allOn}
-                className={`mb-0.5 text-left transition-colors duration-fast hover:text-accent ${allOn ? 'text-ink-muted' : 'text-ink-faint'}`}
-              >
+      {sections ? sections.map(sec => {
+          const ids = sec.sources.map(s => s.id);
+          const allOn = ids.every(id => selected.has(id));
+          return <div key={sec.kind} class="mb-3">
+              <button type="button" onClick={() => toggleKind(sec)} aria-pressed={allOn} class={`mb-0.5 text-left transition-colors duration-fast hover:text-accent ${allOn ? 'text-ink-muted' : 'text-ink-faint'}`}>
                 {sec.kind}
               </button>
-              <div className="flex flex-col items-start gap-0.5">
-                {sec.sources.map((s) => (
-                  <SourceButton key={s.id} s={s} />
-                ))}
+              <div class="flex flex-col items-start gap-0.5">
+                {sec.sources.map(s => <SourceButton key={s.id} s={s} />)}
               </div>
-            </div>
-          );
-        })
-      ) : (
-        <div className="mb-1 flex flex-col items-start gap-0.5">
-          {sources.map((s) => (
-            <SourceButton key={s.id} s={s} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
+            </div>;
+        }) : <div class="mb-1 flex flex-col items-start gap-0.5">
+          {sources.map(s => <SourceButton key={s.id} s={s} />)}
+        </div>}
+    </div>;
+    };
+  }
+});

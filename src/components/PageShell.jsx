@@ -1,11 +1,13 @@
-import { useEffect } from 'react';
+import { defineComponent, ref, Fragment } from 'vue';
+import { useRoute } from 'vue-router';
+import { readProps as __readProps } from '../native/props.js';
 import PageIdentity from './PageIdentity';
 import BackLink from './BackLink';
 import { SHELL_PAD_X_RAIL } from './shellPadding';
-
 const WIDTHS = {
-  prose: 'max-w-3xl', // ~65ch at body size — Notion/Vercel-style reading measure
-  wide: 'max-w-6xl',
+  prose: 'max-w-3xl',
+  // ~65ch at body size — Notion/Vercel-style reading measure
+  wide: 'max-w-6xl'
 };
 
 /*
@@ -14,7 +16,7 @@ const WIDTHS = {
  */
 const PAD_X = {
   prose: 'px-4 sm:px-6',
-  wide: SHELL_PAD_X_RAIL,
+  wide: SHELL_PAD_X_RAIL
 };
 
 /*
@@ -24,43 +26,64 @@ const PAD_X = {
  * --fs so FontSizeControl can scale long-form text via
  * calc(var(--text-body) * var(--fs, 1)).
  */
-export default function PageShell({
-  title,
-  eyebrow,
-  width = 'prose',
-  controls,
-  fontScale,
-  manageDocumentTitle = true,
-  // 返回鍵。不傳＝照全站配置（`src/backNav.js`）決定回哪裡；傳 `null`＝這頁不畫；
-  // 傳 `{ href, label }`＝這頁自己說了算。頁面不必再各寫各的。
-  back,
-  children,
-}) {
-  useEffect(() => {
-    if (manageDocumentTitle && title) document.title = title;
-  }, [manageDocumentTitle, title]);
+export default defineComponent({
+  name: "PageShell",
+  inheritAttrs: false,
+  props: ["title", "eyebrow", "width", "controls", "fontScale", "manageDocumentTitle", "back", "children"],
+  setup(__props, {
+    slots: __slots
+  }) {
+    const {
+      title,
+      eyebrow,
+      width = 'prose',
+      controls,
+      fontScale,
+      manageDocumentTitle = true,
+      // 返回鍵。不傳＝照全站配置（`src/backNav.js`）決定回哪裡；傳 `null`＝這頁不畫；
+      // 傳 `{ href, label }`＝這頁自己說了算。頁面不必再各寫各的。
+      back,
+      children
+    } = __readProps(__props, __slots);
+    return () => {
+      const {
+        title,
+        eyebrow,
+        width = 'prose',
+        controls,
+        fontScale,
+        manageDocumentTitle = true,
+        // 返回鍵。不傳＝照全站配置（`src/backNav.js`）決定回哪裡；傳 `null`＝這頁不畫；
+        // 傳 `{ href, label }`＝這頁自己說了算。頁面不必再各寫各的。
+        back,
+        children
+      } = __readProps(__props, __slots);
+      typeof document !== "undefined" && (() => {
+        if (manageDocumentTitle && title) document.title = title;
+      })();
 
-  // The reader lever rides on a CSS var, and .reader-scale (index.css) turns it
-  // into `zoom` on the content wrapper *below* the toolbar — never on the full
-  // width <main>. The mx-auto frame stays outside the zoom, so the margins hold
-  // still while the type grows. The toolbar row keeps its own fixed size.
-  const scaleStyle = fontScale != null ? { '--reader-scale': fontScale } : undefined;
-
-  return (
-    <main className="min-h-screen bg-paper paper-texture text-ink" style={scaleStyle}>
-      <div className={`mx-auto py-10 ${PAD_X[width] ?? PAD_X.prose} ${WIDTHS[width] ?? WIDTHS.prose}`}>
-        <div className="mb-4 flex items-center justify-between gap-4">
+      // The reader lever rides on a CSS var, and .reader-scale (index.css) turns it
+      // into `zoom` on the content wrapper *below* the toolbar — never on the full
+      // width <main>. The mx-auto frame stays outside the zoom, so the margins hold
+      // still while the type grows. The toolbar row keeps its own fixed size.
+      const scaleStyle = fontScale != null ? {
+        '--reader-scale': fontScale
+      } : undefined;
+      return <main class="min-h-screen bg-paper paper-texture text-ink" style={scaleStyle}>
+      <div class={`mx-auto py-10 ${PAD_X[width] ?? PAD_X.prose} ${WIDTHS[width] ?? WIDTHS.prose}`}>
+        <div class="mb-4 flex items-center justify-between gap-4">
           <BackLink back={back} />
-          <span className="flex-1" />
-          {controls ? <div className="flex items-center gap-2">{controls}</div> : null}
+          <span class="flex-1" />
+          {controls ? <div class="flex items-center gap-2">{controls}</div> : null}
         </div>
-        <div className={`reader-scale ${width === 'prose' ? 'prose-scaled' : ''}`}>
-          <header className="mb-8">
+        <div class={`reader-scale ${width === 'prose' ? 'prose-scaled' : ''}`}>
+          <header class="mb-8">
             <PageIdentity eyebrow={eyebrow} title={title} />
           </header>
           {children}
         </div>
       </div>
-    </main>
-  );
-}
+    </main>;
+    };
+  }
+});
