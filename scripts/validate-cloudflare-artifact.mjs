@@ -11,6 +11,7 @@ for (const route of collectRoutes()) {
   const file = route === '/' ? join(DIST, 'index.html') : join(DIST, `${route}.html`);
   assert.ok(existsSync(file), `${route}: missing flat Cloudflare HTML artifact`);
   const html = readFileSync(file, 'utf8');
+  assert.doesNotMatch(html, /(?:href|src)=["']https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/assets\//, `${route}: local prerender asset origin leaked`);
   assert.match(html, new RegExp(`<link rel="canonical" href="${SITE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${route === '/' ? '/' : encodeURI(route)}`));
   if (route !== '/') assert.equal(existsSync(join(DIST, route, 'index.html')), false, `${route}: directory index would force a trailing slash on Pages`);
 }

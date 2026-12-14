@@ -131,6 +131,8 @@ async function main() {
     //    那只是少暖身、不是壞掉；stylesheet 一律不剝，剝錯會閃樣式。
     const html = '<!doctype html>\n' + await page.evaluate(() => {
       document.querySelectorAll('link[data-prerender-stale]').forEach((l) => l.remove());
+      // Vite lazy imports inject absolute preload/CSS URLs; never publish the local prerender origin.
+      document.querySelectorAll('link[href],script[src]').forEach(node => {const key=node.tagName==='LINK'?'href':'src';const url=new URL(node.getAttribute(key),location.href);if(url.origin===location.origin&&url.pathname.startsWith('/assets/'))node.setAttribute(key,url.pathname+url.search+url.hash);});
       return document.documentElement.outerHTML;
     });
     const outDir = route === '/' ? DIST : join(DIST, route);
