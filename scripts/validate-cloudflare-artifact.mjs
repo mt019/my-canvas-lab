@@ -7,12 +7,13 @@ import { collectRoutes } from './routes.mjs';
 
 assert.equal(SITE_URL, 'https://canvas.phenomcanvas.com', 'Cloudflare Canvas artifact must bake the Canvas canonical origin');
 
-for (const route of collectRoutes()) {
+for (const route of collectRoutes({ includeNoindex: true })) {
   const file = route === '/' ? join(DIST, 'index.html') : join(DIST, `${route}.html`);
   assert.ok(existsSync(file), `${route}: missing flat Cloudflare HTML artifact`);
   const html = readFileSync(file, 'utf8');
   assert.doesNotMatch(html, /(?:href|src)=["']https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/assets\//, `${route}: local prerender asset origin leaked`);
   assert.match(html, new RegExp(`<link rel="canonical" href="${SITE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${route === '/' ? '/' : encodeURI(route)}`));
+  if (['/palettelab', '/taipeifilmfestival'].includes(route)) assert.match(html, /<meta name="robots" content="noindex,nofollow"/, `${route}: private tool indexing changed`);
   if (route !== '/') assert.equal(existsSync(join(DIST, route, 'index.html')), false, `${route}: directory index would force a trailing slash on Pages`);
 }
 
@@ -31,4 +32,4 @@ assert.equal(existsSync(join(DIST, '_routes.json')), false, 'stale _routes.json 
 assert.equal(existsSync(join(ROOT, 'functions/api')), false, 'functions/api reappeared; the OpenTix proxy was removed on purpose');
 assert.ok(existsSync(join(ROOT, 'functions/_middleware.js')), 'missing the pages.dev noindex middleware');
 
-console.log(`Cloudflare Canvas artifact valid: ${collectRoutes().length} flat routes, explicit 404, middleware-only Functions`);
+console.log(`Cloudflare Canvas artifact valid: ${collectRoutes({ includeNoindex: true }).length} flat routes, explicit 404, middleware-only Functions`);

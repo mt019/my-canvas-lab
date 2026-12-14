@@ -12,7 +12,7 @@ function removeEmptyParents(path) {
 }
 
 let flattened = 0;
-for (const route of collectRoutes()) {
+for (const route of collectRoutes({ includeNoindex: true })) {
   if (route === '/') continue;
   const source = join(DIST, route, 'index.html');
   const target = join(DIST, `${route}.html`);

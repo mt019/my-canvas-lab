@@ -37,7 +37,7 @@ function routeFor(rel) {
 }
 
 
-export function collectRoutes() {
+export function collectRoutes({ includeNoindex = false } = {}) {
   const canvasBuild = process.env.VITE_DEPLOY_TARGET === 'canvas';
   // Cloudflare Canvas owns a research-only directory at its root. The personal
   // front door and /all stay on the apex (phenom-home); the Mandarin service is
@@ -45,7 +45,7 @@ export function collectRoutes() {
   const routes = new Set(canvasBuild ? ['/'] : ['/', '/all']);
   for (const rel of walkPages(PAGES)) {
     const name = rel.replace(/\.(jsx|tsx)$/, '').split('/').pop();
-    if (NOINDEX.has(name)) continue;
+    if (!includeNoindex && NOINDEX.has(name)) continue;
     routes.add(routeFor(rel));
   }
   return localizedIndexRoutes([...routes]);

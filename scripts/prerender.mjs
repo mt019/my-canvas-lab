@@ -52,7 +52,7 @@ async function main() {
     console.log('prerender: skipped (PRERENDER=0)');
     return;
   }
-  const routes = collectRoutes();
+  const routes = collectRoutes({ includeNoindex: true });
   const shellHtml = await readFile(join(DIST, 'index.html'), 'utf8');
   // 殼自己帶的 preload（入口 chunk 那幾條）。跳板打記號時要跳過它們——每一頁都真的需要。
   const shellPreloads = [...shellHtml.matchAll(/<link[^>]+rel="modulepreload"[^>]+href="([^"]+)"/g)]
