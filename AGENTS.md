@@ -1,13 +1,18 @@
 # my-canvas-lab
 
-## Vue 遷移前的開發規則（2026-10-30 起）
+## Native Vue production (2026-12-14)
 
-本站在 phenom-ops 清冊 `infra/vue-migration.json` 列為 queued，尚未遷到 Vue。遷移完成之前：
+Canvas 正式站 https://canvas.phenomcanvas.com/ 已使用原生 Vue；React 已退役。
+正式產物來源：`8fbd89ceda0f92debb2d79f9152891beab5f313b`。
 
-- 新功能的邏輯（資料處理、狀態計算、網址參數解析、搜尋與篩選）寫成框架無關的 `.js` 模組，
-  模組內不 import react；React 元件只負責渲染與接事件。遷移時這些模組原樣搬到 Vue 版。
-- React 版 `@phenomcanvas/ui` 自 2026-10-30 起只修錯，不再加元件與功能；新的共用元件只進
-  `@phenomcanvas/ui-vue`。
-- 本站開了 `vue-migration-*` 分支施工期間，main 不加功能。
+- 新功能與修錯使用 Vue；不得重新引入 React、React 共用殼或 React 相容執行層。
+- 資料處理、網址參數、搜尋與篩選邏輯保持框架無關；共用元件使用 `@phenomcanvas/ui-vue`。
+- 保留既有研究資料、正文、公開網址與互動；學術內容修改須另有來源查核。
+- 建置在既有遠端 CI 執行。本機重型工作前依全局規則實測空間與記憶體。
+- prerender 的本機來源只能用於建置；公開 HTML 的資產網址不可含 localhost 或 127.0.0.1。
+- noindex 工具頁仍須直接開啟成功；不能因為排除 sitemap 而漏發佈頁面。
+- 公開預覽通過後使用同一份雜湊產物上正式；不能僅憑建置通過宣稱交付。
 
-計畫正本：phenom-ops `docs/vue-fleet-plan-20261030.md`。
+部署、回滾與完整驗證紀錄：phenom-ops `docs/research/2026-12-14-canvas/`。
+舊 React 工作樹的未交付修改已保存於遠端 `archive/react-worktree-20261214`。
+全站遷移清冊：phenom-ops `infra/vue-migration.json`；全站 SOP 狀態另見其工程檢查點。
